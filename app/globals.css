@@ -418,13 +418,18 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .user-management-form { padding: var(--space-5); display: grid; gap: var(--space-4); }
 .user-management-notice { color: var(--color-positive); }
 @media (max-width: 42rem) {
-  .settings-view { flex-direction: column; }
-  .settings-sidebar { width: auto; border-right: 0; border-bottom: var(--rule); }
+  /* Stacked on top of the content instead of beside it, so the fixed-height,
+     full-height sidebar rules above have to be let go here */
+  .settings-view { height: auto; flex-direction: column; }
+  .settings-sidebar { width: auto; height: auto; flex: 0 0 auto; padding: var(--space-5) var(--space-4); border-right: 0; border-bottom: var(--rule); }
   .settings-sidebar nav { display: flex; overflow-x: auto; }
+  .settings-content { height: auto; padding: var(--space-6) var(--space-4); }
   .user-management-table, .user-management-table thead, .user-management-table tbody, .user-management-table th, .user-management-table td, .user-management-table tr { display: block; }
   .user-management-table thead { display: none; }
-  .user-management-table tr { border-bottom: var(--rule); padding: var(--space-3) 0; }
+  .user-management-table tr { border-bottom: var(--rule); padding: var(--space-3) var(--space-4); }
   .user-management-table td { border-bottom: 0; padding: var(--space-1) 0; }
+  .user-management-heading { flex-wrap: wrap; }
+  .user-management-create-button { width: 100%; justify-content: center; }
 }
 
 @keyframes event-dialog-in { from { opacity: 0; transform: translateY(0.5rem); } }
