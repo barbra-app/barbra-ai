@@ -44,6 +44,7 @@ export function AddEventDialog({
   useEffect(() => setConcertArtistId(selectedArtistId), [selectedArtistId]);
   const [concertName, setConcertName] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [returnPercent, setReturnPercent] = useState("");
   const [namePatterns, setNamePatterns] = useState<string[]>([]);
   const [eventPhoto, setEventPhoto] = useState<File | undefined>();
   const [eventPhotoKey, setEventPhotoKey] = useState(0);
@@ -102,6 +103,7 @@ export function AddEventDialog({
       body.set("displayName", concertName);
       body.set("namePatterns", JSON.stringify(namePatterns));
       if (eventDate) body.set("eventDate", eventDate);
+      if (returnPercent) body.set("returnPercent", returnPercent);
       if (eventPhoto) body.set("photo", eventPhoto);
       const response = await fetch("/api/concerts", {
         method: "POST",
@@ -113,6 +115,7 @@ export function AddEventDialog({
       onConcertCreated(payload.data);
       setConcertName("");
       setEventDate("");
+      setReturnPercent("");
       setNamePatterns([]);
       setEventPhoto(undefined);
       setEventPhotoKey((key) => key + 1);
@@ -162,11 +165,22 @@ export function AddEventDialog({
             <AvatarPhotoField key={eventPhotoKey} label="Foto del evento (opcional)" onFileChange={setEventPhoto} />
             <input value={concertName} onChange={(event) => setConcertName(event.target.value)} placeholder="Ej. Reykon — Bogotá 27 Jul" required />
           </div>
-          <label className="auth-field">
-            <span>Fecha del evento (opcional)</span>
-            <input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} />
-          </label>
-          <label className="auth-field">
+          <div className="manual-source-grid">
+            <label className="auth-field">
+              <span>Fecha del evento (opcional)</span>
+              <input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} />
+            </label>
+            <label className="auth-field">
+              <span>% de retorno (opcional)</span>
+              <input
+                inputMode="decimal"
+                value={returnPercent}
+                onChange={(event) => setReturnPercent(event.target.value)}
+                placeholder="Ej. 60 (predeterminado)"
+              />
+            </label>
+          </div>
+          <label className="auth-field name-patterns-field">
             <span>Patrones de nombre de campaña</span>
             <NamePatternsInput value={namePatterns} onChange={setNamePatterns} />
           </label>

@@ -83,6 +83,10 @@ export interface Concert {
   excludedCampaignIds?: string[];
   evidencePhotos?: ConcertEvidencePhoto[];
   manualSources?: ConcertManualSource[];
+  // Admin-set markup applied to this event's ad spend to produce
+  // billedSpend (billedSpend = spend * (1 + returnPercent / 100)). Undefined
+  // falls back to the pipeline's own default markup (60%, i.e. 1.6x).
+  returnPercent?: number;
 }
 
 export interface AppNotification {

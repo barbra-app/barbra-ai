@@ -27,6 +27,7 @@ import { ManualSourceDialog } from "@/components/dashboard/manual-source-dialog"
 import type { Artist, Campaign, Concert, ConcertEvidencePhoto, ConcertManualSource,ConcertMetricKey, ConcertPlatformBreakdown, ConcertPlatformTrendPoint, ConcertSegmentBreakdown, ConcertSummary, DateRange } from "@/lib/domain/analytics";
 import { getFirebaseIdToken } from "@/lib/firebase/client";
 import { downloadConcertWorkbook } from "@/lib/export/concert-workbook";
+import { downloadConcertPdf } from "@/lib/export/concert-pdf";
 import { DEMOGRAPHICS_SOURCES, DEVICE_GEO_SOURCES, PLATFORM_BREAKDOWN_SOURCES, sourceLabel } from "@/lib/analytics/source-labels";
 import { cn, formatCurrency, formatNumber, formatPercent } from "@/lib/utils";
 
@@ -69,6 +70,68 @@ const SEGMENT_METRIC_OPTIONS: { value: SegmentMetricKey; label: string; format: 
   { value: "conversions", label: "Conversiones", format: "number" },
   { value: "billedSpend", label: "Gasto", format: "currency" },
 ];
+
+function ExportMenu({ exporting, onExportExcel, onExportPdf }: { exporting: "excel" | "pdf" | null; onExportExcel: () => void; onExportPdf: () => void }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="export-menu" ref={rootRef}>
+      <button
+        type="button"
+        className="edit-event-button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={exporting !== null}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Download className="size-4" />
+        {exporting === "excel" ? "Generando Excel…" : exporting === "pdf" ? "Generando PDF…" : "Exportar"}
+      </button>
+      {open && (
+        <div className="segment-metric-popover" role="listbox" aria-label="Formato de exportación">
+          <button
+            type="button"
+            role="option"
+            onClick={() => {
+              setOpen(false);
+              onExportExcel();
+            }}
+          >
+            Excel
+          </button>
+          <button
+            type="button"
+            role="option"
+            onClick={() => {
+              setOpen(false);
+              onExportPdf();
+            }}
+          >
+            PDF
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function SegmentMetricMenu({ value, onChange }: { value: SegmentMetricKey; onChange: (value: SegmentMetricKey) => void }) {
   const [open, setOpen] = useState(false);
@@ -187,8 +250,10 @@ export function ConcertsView({
   const [expandedSource, setExpandedSource] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Bumped after a manual source is saved/deleted: the server folds manual sources into summary.total, so the summary has to be refetched.
-  const [manualSourcesRevision, setManualSourcesRevision] = useState(0);
+  // Bumped after a manual source is saved/deleted, or the event itself is
+  // edited (namePatterns, returnPercent, …) — none of those change the
+  // effect's other dependencies, so without this the summary would stay stale.
+  const [summaryRevision, setSummaryRevision] = useState(0);
   // "source:campaignId" -> campaign status, to show a dot next to each
   // campaign row in the platform breakdown (same meaning as the event
   // selector's dot: green active, red paused, gray completed/archived).
@@ -231,7 +296,7 @@ export function ConcertsView({
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [organizationId, projectId, artistId, concertId, range, startDate, endDate, manualSourcesRevision]);
+  }, [organizationId, projectId, artistId, concertId, range, startDate, endDate, summaryRevision]);
 
   const activeArtist = artists.find((artist) => artist.id === artistId);
   const activeConcert = concertId !== "all" ? concerts.find((concert) => concert.id === concertId) : undefined;
@@ -240,6 +305,43 @@ export function ConcertsView({
   // never fills it, it only ever appears as the small avatar badge.
   const coverPhotoUrl = activeConcert?.photoUrl;
   const editEventDialogRef = useRef<HTMLDialogElement>(null);
+  const exportContainerRef = useRef<HTMLElement>(null);
+  const [exporting, setExporting] = useState<"excel" | "pdf" | null>(null);
+  // While exporting to PDF, the creative/evidence galleries are forced open
+  // (bypassing their "Ver todo" collapse) so the report shows everything
+  // instead of just whatever fit in the first row on screen.
+  const [forceExpandForExport, setForceExpandForExport] = useState(false);
+
+  async function exportExcel() {
+    if (!activeConcert || !summary) return;
+    setExporting("excel");
+    try {
+      await downloadConcertWorkbook(activeConcert, summary, visibleManualSources.map(({ source }) => source));
+    } catch (reason) {
+      console.error("[export-excel] failed", reason);
+      window.alert(reason instanceof Error ? reason.message : "No fue posible generar el Excel");
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  async function exportPdf() {
+    if (!activeConcert || !exportContainerRef.current) return;
+    setExporting("pdf");
+    setForceExpandForExport(true);
+    try {
+      // Let the galleries re-render fully expanded before capturing — two
+      // rAFs to make sure a real paint has happened in between.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await downloadConcertPdf(activeConcert, exportContainerRef.current);
+    } catch (reason) {
+      console.error("[export-pdf] failed", reason);
+      window.alert(reason instanceof Error ? reason.message : "No fue posible generar el PDF");
+    } finally {
+      setForceExpandForExport(false);
+      setExporting(null);
+    }
+  }
 
   function handleEvidencePhotoAdded(concertId: string, evidencePhotos: ConcertEvidencePhoto[]) {
     const concert = concerts.find((item) => item.id === concertId);
@@ -259,7 +361,7 @@ export function ConcertsView({
   }
 
   return (
-    <main className="dashboard-main">
+    <main className="dashboard-main" ref={exportContainerRef}>
       {coverPhotoUrl && <CoverPhoto src={coverPhotoUrl} avatarSrc={activeArtist?.photoUrl} />}
       <section className="dashboard-hero">
         <div>
@@ -276,13 +378,7 @@ export function ConcertsView({
         {activeArtist && (isAdmin || (activeConcert && summary)) && (
           <div className="dashboard-hero-actions">
             {activeConcert && summary && (
-              <button
-                type="button"
-                className="edit-event-button"
-                onClick={() => downloadConcertWorkbook(activeConcert, summary, visibleManualSources.map(({ source }) => source))}
-              >
-                <Download className="size-4" />Exportar
-              </button>
+              <ExportMenu exporting={exporting} onExportExcel={exportExcel} onExportPdf={exportPdf} />
             )}
             {isAdmin && (
               <button
@@ -432,13 +528,13 @@ export function ConcertsView({
           {(summary.geoBreakdown.length > 0 || summary.ageBreakdown.length > 0 || summary.genderBreakdown.length > 0) && (
             <section className="analytics-grid is-thirds">
               {summary.geoBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Región" rows={summary.geoBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} />
+                <ConcertSegmentTable title="Región" rows={summary.geoBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} forceExpanded={forceExpandForExport} />
               )}
               {summary.ageBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Edad" rows={summary.ageBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} />
+                <ConcertSegmentTable title="Edad" rows={summary.ageBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} forceExpanded={forceExpandForExport} />
               )}
               {summary.genderBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Sexo" rows={summary.genderBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} chartType="donut" />
+                <ConcertSegmentTable title="Sexo" rows={summary.genderBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} />
               )}
             </section>
           )}
@@ -446,13 +542,14 @@ export function ConcertsView({
           {(summary.deviceBreakdown.length > 0 || summary.publisherPlatformBreakdown.length > 0 || visibleManualSources.length > 0) && (
             <section className="analytics-grid is-thirds">
               {summary.deviceBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Dispositivo" rows={summary.deviceBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} chartType="donut" />
+                <ConcertSegmentTable title="Dispositivo" rows={summary.deviceBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} />
               )}
               {summary.publisherPlatformBreakdown.length > 0 && (
                 <ConcertPlatformFunnel
                   rows={summary.publisherPlatformBreakdown}
                   currency={summary.currency}
                   wide={visibleManualSources.length === 0}
+                  forceExpanded={forceExpandForExport}
                 />
               )}
               {visibleManualSources.length > 0 && (
@@ -463,7 +560,7 @@ export function ConcertsView({
 
           <ConcertComparisonChart platformTrend={summary.platformTrend} currency={summary.currency} />
 
-          <ConcertCreativesGallery byPlatform={summary.byPlatform} currency={summary.currency} />
+          <ConcertCreativesGallery byPlatform={summary.byPlatform} currency={summary.currency} forceExpanded={forceExpandForExport} />
 
           <ConcertEvidenceGallery
             concerts={concerts}
@@ -473,6 +570,7 @@ export function ConcertsView({
             projectId={projectId}
             isAdmin={isAdmin}
             onPhotoAdded={handleEvidencePhotoAdded}
+            forceExpanded={forceExpandForExport}
           />
         </div>
       ) : artists.length > 0 ? (
@@ -488,7 +586,14 @@ export function ConcertsView({
           concert={activeConcert}
           onArtistUpdated={onArtistUpdated}
           onArtistDeleted={onArtistDeleted}
-          onConcertUpdated={onConcertUpdated}
+          onConcertUpdated={(concert) => {
+            onConcertUpdated(concert);
+            // Fields edited here (namePatterns, returnPercent, …) change what
+            // the summary API returns for this same concert, so it has to be
+            // refetched — the effect above only reruns on this bump, not on
+            // local concert-object changes.
+            setSummaryRevision((value) => value + 1);
+          }}
           onConcertDeleted={onConcertDeleted}
         />
       )}
@@ -502,7 +607,7 @@ export function ConcertsView({
           source={editingManualSource}
           onSaved={(manualSources) => {
             onConcertUpdated({ ...activeConcert, manualSources });
-            setManualSourcesRevision((value) => value + 1);
+            setSummaryRevision((value) => value + 1);
           }}
         />
       )}
@@ -568,7 +673,7 @@ function useGridColumnCount(itemMinWidthRem: number) {
   return { containerRef, columns };
 }
 
-function ConcertCreativesGallery({ byPlatform, currency }: { byPlatform: ConcertPlatformBreakdown[]; currency: string }) {
+function ConcertCreativesGallery({ byPlatform, currency, forceExpanded }: { byPlatform: ConcertPlatformBreakdown[]; currency: string; forceExpanded?: boolean }) {
   const items = byPlatform.flatMap((platform) =>
     platform.campaigns.flatMap((campaign) =>
       campaign.creatives.map((creative) => ({
@@ -585,7 +690,8 @@ function ConcertCreativesGallery({ byPlatform, currency }: { byPlatform: Concert
       })),
     ),
   );
-  const [expanded, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(false);
+  const expanded = forceExpanded || expandedState;
   const { containerRef, columns } = useGridColumnCount(CREATIVE_ITEM_MIN_WIDTH_REM);
   if (items.length === 0) return null;
   const collapsible = columns !== null && items.length > columns;
@@ -597,7 +703,7 @@ function ConcertCreativesGallery({ byPlatform, currency }: { byPlatform: Concert
         <h2>Artes de las campañas</h2>
         <div className="concert-creatives-heading-actions">
           <span className="concert-creatives-count">{items.length} activos</span>
-          {collapsible && (
+          {collapsible && !forceExpanded && (
             <button
               type="button"
               className="concert-creatives-toggle"
@@ -663,6 +769,7 @@ function ConcertEvidenceGallery({
   projectId,
   isAdmin,
   onPhotoAdded,
+  forceExpanded,
 }: {
   concerts: Concert[];
   activeConcert?: Concert;
@@ -671,8 +778,10 @@ function ConcertEvidenceGallery({
   projectId: string;
   isAdmin: boolean;
   onPhotoAdded: (concertId: string, evidencePhotos: ConcertEvidencePhoto[]) => void;
+  forceExpanded?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(false);
+  const expanded = forceExpanded || expandedState;
   const [adding, setAdding] = useState(false);
   const [file, setFile] = useState<File | undefined>();
   const [caption, setCaption] = useState("");
@@ -771,7 +880,7 @@ function ConcertEvidenceGallery({
         <h2>Evidencias de implementación</h2>
         <div className="concert-creatives-heading-actions">
           <span className="concert-creatives-count">{items.length} fotos</span>
-          {collapsible && (
+          {collapsible && !forceExpanded && (
             <button
               type="button"
               className="concert-creatives-toggle"
@@ -1000,8 +1109,9 @@ function ConcertSegmentTooltip({ active, payload, currency }: { active?: boolean
 
 const SEGMENT_CHART_MAX_ROWS = 8;
 
-function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar" }: { title: string; rows: ConcertSegmentBreakdown[]; currency: string; sources: string[]; chartType?: "bar" | "donut" }) {
-  const [showTable, setShowTable] = useState(false);
+function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar", forceExpanded }: { title: string; rows: ConcertSegmentBreakdown[]; currency: string; sources: string[]; chartType?: "bar" | "donut"; forceExpanded?: boolean }) {
+  const [showTableState, setShowTable] = useState(false);
+  const showTable = forceExpanded || showTableState;
   const [metric, setMetric] = useState<SegmentMetricKey>("impressions");
   const metricOption = SEGMENT_METRIC_OPTIONS.find((option) => option.value === metric) ?? SEGMENT_METRIC_OPTIONS[0];
   const hasSource = rows.some((row) => row.source);
@@ -1170,8 +1280,9 @@ const FUNNEL_SEGMENT_GAP = 5;
 const FUNNEL_LAYOUT_WIDE = { viewBoxWidth: 760, col1X: 8, col2X: 376, col3X: 744, labelMaxChars: 28 };
 const FUNNEL_LAYOUT_NARROW = { viewBoxWidth: 320, col1X: 8, col2X: 170, col3X: 300, labelMaxChars: 13 };
 
-function ConcertPlatformFunnel({ rows, currency, wide = true }: { rows: ConcertSegmentBreakdown[]; currency: string; wide?: boolean }) {
-  const [showTable, setShowTable] = useState(false);
+function ConcertPlatformFunnel({ rows, currency, wide = true, forceExpanded }: { rows: ConcertSegmentBreakdown[]; currency: string; wide?: boolean; forceExpanded?: boolean }) {
+  const [showTableState, setShowTable] = useState(false);
+  const showTable = forceExpanded || showTableState;
   const funnelRows = useMemo(() => buildPlatformFunnelRows(rows), [rows]);
   if (!funnelRows) return null;
   const layout = wide ? FUNNEL_LAYOUT_WIDE : FUNNEL_LAYOUT_NARROW;

@@ -47,6 +47,7 @@ export function EditEventDialog({
 
   const [concertName, setConcertName] = useState(concert?.displayName ?? "");
   const [eventDate, setEventDate] = useState(concert?.eventDate ?? "");
+  const [returnPercent, setReturnPercent] = useState(concert?.returnPercent !== undefined ? String(concert.returnPercent) : "");
   const [namePatterns, setNamePatterns] = useState<string[]>(concert?.namePatterns ?? []);
   const [eventPhoto, setEventPhoto] = useState<File | undefined>();
   const [concertSubmitting, setConcertSubmitting] = useState(false);
@@ -63,10 +64,11 @@ export function EditEventDialog({
   useEffect(() => {
     setConcertName(concert?.displayName ?? "");
     setEventDate(concert?.eventDate ?? "");
+    setReturnPercent(concert?.returnPercent !== undefined ? String(concert.returnPercent) : "");
     setNamePatterns(concert?.namePatterns ?? []);
     setEventPhoto(undefined);
     setConcertError(null);
-  }, [concert?.id, concert?.displayName, concert?.eventDate, concert?.namePatterns]);
+  }, [concert?.id, concert?.displayName, concert?.eventDate, concert?.returnPercent, concert?.namePatterns]);
 
   async function submitArtist(event: FormEvent) {
     event.preventDefault();
@@ -149,6 +151,7 @@ export function EditEventDialog({
       body.set("displayName", concertName);
       body.set("namePatterns", JSON.stringify(namePatterns));
       if (eventDate) body.set("eventDate", eventDate);
+      if (returnPercent) body.set("returnPercent", returnPercent);
       if (eventPhoto) body.set("photo", eventPhoto);
       const response = await fetch("/api/concerts", {
         method: "PATCH",
@@ -241,11 +244,22 @@ export function EditEventDialog({
               <AvatarPhotoField label="Foto del evento" currentUrl={concert.photoUrl} onFileChange={setEventPhoto} />
               <input value={concertName} onChange={(event) => setConcertName(event.target.value)} placeholder="Ej. Reykon — Bogotá 27 Jul" required />
             </div>
-            <label className="auth-field">
-              <span>Fecha del evento (opcional)</span>
-              <input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} />
-            </label>
-            <label className="auth-field">
+            <div className="manual-source-grid">
+              <label className="auth-field">
+                <span>Fecha del evento (opcional)</span>
+                <input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} />
+              </label>
+              <label className="auth-field">
+                <span>% de retorno (opcional)</span>
+                <input
+                  inputMode="decimal"
+                  value={returnPercent}
+                  onChange={(event) => setReturnPercent(event.target.value)}
+                  placeholder="Ej. 60 (predeterminado)"
+                />
+              </label>
+            </div>
+            <label className="auth-field name-patterns-field">
               <span>Patrones de nombre de campaña</span>
               <NamePatternsInput value={namePatterns} onChange={setNamePatterns} />
             </label>
