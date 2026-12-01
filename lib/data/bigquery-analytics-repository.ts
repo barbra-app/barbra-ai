@@ -1,7 +1,7 @@
 import type { AnalyticsRepository } from "@/lib/data/analytics-repository";
 import { humanizeCampaignName } from "@/lib/campaign-name";
 import { matchesConcert, normalizePattern } from "@/lib/campaign-matching";
-import { resolveAnalyticsScope, resolveConcertScope, resolveProjectConcertScope, type CampaignAnalyticsScope, type ProjectEventScope } from "@/lib/data/analytics-scope";
+import { resolveAnalyticsScope, resolveConcertScope, resolveProjectConcertScope, type CampaignAnalyticsScope, type ConcertReturnPercentGroup, type ProjectEventScope } from "@/lib/data/analytics-scope";
 import { googleAccessToken } from "@/lib/google/access-token";
 import type {
   AdPerformance,
@@ -200,6 +200,21 @@ function text(input: unknown) {
   return String(value(input) ?? "");
 }
 
+// The pipeline's own `billed_spend` column already bakes in its default
+// markup; a concert-level returnPercent (Concert.returnPercent) overrides
+// that by recomputing it from the row's raw `spend` instead.
+function billedSpendFor(spend: number, pipelineBilledSpend: number, returnPercent: number | undefined) {
+  return returnPercent === undefined ? pipelineBilledSpend : spend * (1 + returnPercent / 100);
+}
+
+// Finds which concert (if any) a result row's campaign_name belongs to, so
+// its own returnPercent — not some other concert's — applies. A "resumen"
+// spanning several concerts can combine campaigns from events with
+// different percents, so this has to be resolved per row, not once per query.
+function returnPercentForCampaign(campaignName: string, groups: ConcertReturnPercentGroup[]) {
+  return groups.find((group) => matchesConcert(campaignName, group.namePatterns))?.returnPercent;
+}
+
 function emptyTotals(): Totals {
   return { spend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0 };
 }
@@ -310,6 +325,7 @@ interface ConcertCreativeRow {
 
 interface AdMetricsRow {
   ad_id: string;
+  spend: unknown;
   billed_spend: unknown;
   impressions: unknown;
   link_clicks: unknown;
@@ -603,13 +619,21 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
     view: string,
     segmentColumn: "device" | "geo" | "age" | "gender" | "platform",
     params: { clientId: string; startDate: string; endDate: string; patterns: string[]; excludedCampaignIds?: string[] },
+    returnPercentGroups: ConcertReturnPercentGroup[],
   ): Promise<ConcertSegmentBreakdown[]> {
     const includeSource = segmentColumn === "platform";
-    let rows: Array<{ label: string; source?: unknown; spend: unknown; billed_spend: unknown; impressions: unknown; clicks: unknown; conversions: unknown }> = [];
+    // Grouped by campaign_name (in addition to the segment itself) so each
+    // row can be attributed to its own concert's returnPercent before being
+    // collapsed back down to one row per segment below — a "resumen" can mix
+    // campaigns from concerts with different percents into the same segment
+    // bucket (e.g. the same device), so that attribution has to happen per
+    // campaign, not once for the whole query.
+    let rows: Array<{ label: string; source?: unknown; campaign_name: unknown; spend: unknown; billed_spend: unknown; impressions: unknown; clicks: unknown; conversions: unknown }> = [];
     try {
       rows = await this.rows(`SELECT
         ${segmentColumn} AS label,
         ${includeSource ? "source," : ""}
+        campaign_name,
         SUM(spend) AS spend,
         SUM(billed_spend) AS billed_spend,
         SUM(impressions) AS impressions,
@@ -625,26 +649,38 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
           WHERE REGEXP_CONTAINS(TRIM(campaign_name), pattern)
         )
         ${EXCLUDE_CAMPAIGN_CLAUSE}
-      GROUP BY ${segmentColumn}${includeSource ? ", source" : ""}
-      ORDER BY billed_spend DESC`, concertQueryParameters(params));
+      GROUP BY ${segmentColumn}${includeSource ? ", source" : ""}, campaign_name`, concertQueryParameters(params));
     } catch (error) {
       console.error(`[bigquery] concert ${segmentColumn} breakdown query failed`, error);
       return [];
     }
 
-    return rows.map((row) => ({
-      label: text(row.label) ?? "",
-      ...(includeSource && { source: text(row.source) }),
-      spend: number(row.spend),
-      billedSpend: number(row.billed_spend),
-      impressions: number(row.impressions),
-      clicks: number(row.clicks),
-      conversions: number(row.conversions),
-    }));
+    const bySegment = new Map<string, ConcertSegmentBreakdown>();
+    for (const row of rows) {
+      const percent = returnPercentForCampaign(text(row.campaign_name) ?? "", returnPercentGroups);
+      const rowSpend = number(row.spend);
+      const key = includeSource ? `${text(row.label)}:${text(row.source)}` : text(row.label) ?? "";
+      const segment = bySegment.get(key) ?? {
+        label: text(row.label) ?? "",
+        ...(includeSource && { source: text(row.source) }),
+        spend: 0, billedSpend: 0, impressions: 0, clicks: 0, conversions: 0,
+      };
+      segment.spend += rowSpend;
+      segment.billedSpend += billedSpendFor(rowSpend, number(row.billed_spend), percent);
+      segment.impressions += number(row.impressions);
+      segment.clicks += number(row.clicks);
+      segment.conversions += number(row.conversions);
+      bySegment.set(key, segment);
+    }
+
+    return [...bySegment.values()].sort((a, b) => b.billedSpend - a.billedSpend);
   }
 
   // Creative previews are supplementary - swallow failures here rather than breaking the whole concert summary
-  private async concertCreatives(params: { clientId: string; startDate: string; endDate: string; patterns: string[] }): Promise<{ byCampaign: Map<string, ConcertCreative[]>; campaignNames: Map<string, string> }> {
+  private async concertCreatives(
+    params: { clientId: string; startDate: string; endDate: string; patterns: string[] },
+    returnPercentGroups: ConcertReturnPercentGroup[],
+  ): Promise<{ byCampaign: Map<string, ConcertCreative[]>; campaignNames: Map<string, string> }> {
     const result = new Map<string, ConcertCreative[]>();
     const campaignNames = new Map<string, string>();
     const empty = { byCampaign: result, campaignNames };
@@ -681,6 +717,7 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
         AND ${patternFilter}`, patternParams),
       this.rows<AdMetricsRow>(`SELECT
         ad_id,
+        SUM(spend) AS spend,
         SUM(billed_spend) AS billed_spend,
         SUM(impressions) AS impressions,
         SUM(link_clicks) AS link_clicks,
@@ -705,12 +742,11 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
 
     // Metrics are for this specific ad within the selected range, not a
     // lifetime total — same date window as the main campaign query.
-    // billed_spend (not spend) is what cost-per-conversion is based on, same
-    // agency markup used everywhere else in the app.
-    const metricsByAd = new Map<string, { billedSpend: number; impressions: number; linkClicks: number; conversions: number }>();
+    const metricsByAd = new Map<string, { spend: number; billedSpend: number; impressions: number; linkClicks: number; conversions: number }>();
     if (metricsRowsResult.status === "fulfilled") {
       for (const row of metricsRowsResult.value) {
         metricsByAd.set(row.ad_id, {
+          spend: number(row.spend),
           billedSpend: number(row.billed_spend),
           impressions: number(row.impressions),
           linkClicks: number(row.link_clicks),
@@ -726,6 +762,10 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
       const list = result.get(key) ?? [];
       // Ad-level metrics exist for meta_ads, tiktok_ads and pinterest_ads
       const metrics = metricsByAd.get(row.ad_id);
+      // Cost-per-conversion is based on billedSpend, same as everywhere else
+      // in the app — recomputed from this ad's own campaign's returnPercent
+      // when one applies, instead of the pipeline's default markup.
+      const percent = returnPercentForCampaign(row.campaign_name, returnPercentGroups);
       list.push({
         adId: row.ad_id,
         adName: row.ad_name,
@@ -736,7 +776,7 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
           impressions: metrics.impressions,
           linkClicks: metrics.linkClicks,
           conversions: metrics.conversions,
-          costPerConversion: metrics.conversions ? metrics.billedSpend / metrics.conversions : 0,
+          costPerConversion: metrics.conversions ? billedSpendFor(metrics.spend, metrics.billedSpend, percent) / metrics.conversions : 0,
         }),
       });
       result.set(key, list);
@@ -818,7 +858,9 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
   private async projectTopAds(params: { clientId: string; startDate: string; endDate: string; concerts: ProjectEventScope[] }): Promise<AdPerformance[]> {
     if (!params.concerts.length) return [];
     const patterns = params.concerts.flatMap((concert) => concert.namePatterns.map(anchoredPattern));
-    const { byCampaign, campaignNames } = await this.concertCreatives({ ...params, patterns });
+    // Project-wide ranking spans every concert's campaigns at once; per-event
+    // returnPercent overrides only apply within a single concert's own view.
+    const { byCampaign, campaignNames } = await this.concertCreatives({ ...params, patterns }, []);
 
     const ads: AdPerformance[] = [];
     for (const [key, creatives] of byCampaign) {
@@ -895,12 +937,12 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
 
     const [rows, { byCampaign: creativesByCampaign }, deviceBreakdown, geoBreakdown, ageBreakdown, genderBreakdown, publisherPlatformBreakdown] = await Promise.all([
       rowsPromise,
-      this.concertCreatives(params),
-      this.concertSegmentBreakdown(this.deviceView, "device", params),
-      this.concertSegmentBreakdown(this.geoView, "geo", params),
-      this.concertSegmentBreakdown(this.demographicsView, "age", params),
-      this.concertSegmentBreakdown(this.demographicsView, "gender", params),
-      this.concertSegmentBreakdown(this.platformView, "platform", params),
+      this.concertCreatives(params, scope.returnPercentGroups),
+      this.concertSegmentBreakdown(this.deviceView, "device", params, scope.returnPercentGroups),
+      this.concertSegmentBreakdown(this.geoView, "geo", params, scope.returnPercentGroups),
+      this.concertSegmentBreakdown(this.demographicsView, "age", params, scope.returnPercentGroups),
+      this.concertSegmentBreakdown(this.demographicsView, "gender", params, scope.returnPercentGroups),
+      this.concertSegmentBreakdown(this.platformView, "platform", params, scope.returnPercentGroups),
     ]);
 
     // An event can be covered only by manually reported sources (no ad
@@ -916,9 +958,11 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
 
     for (const row of rows) {
       if (row.currency_code) currencies.add(String(row.currency_code));
+      const rowSpend = number(row.spend);
+      const rowPercent = returnPercentForCampaign(row.campaign_name, scope.returnPercentGroups);
       const rowTotals: ConcertTotals = {
-        spend: number(row.spend),
-        billedSpend: number(row.billed_spend),
+        spend: rowSpend,
+        billedSpend: billedSpendFor(rowSpend, number(row.billed_spend), rowPercent),
         impressions: number(row.impressions),
         clicks: number(row.clicks),
         conversions: number(row.conversions),

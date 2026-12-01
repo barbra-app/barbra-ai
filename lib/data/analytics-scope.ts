@@ -28,6 +28,13 @@ export function concertExcludedCampaignIds(data: Record<string, unknown> | undef
   return raw.map(requiredString).filter((key): key is string => key !== null);
 }
 
+// See Concert.returnPercent — undefined (not configured) falls back to the
+// pipeline's own default markup, handled downstream in the repository.
+export function concertReturnPercent(data: Record<string, unknown> | undefined): number | undefined {
+  const value = data?.returnPercent;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 function campaignScope(data: Record<string, unknown> | undefined): CampaignAnalyticsScope | null {
   const source = requiredString(data?.source ?? data?.channel);
   const accountId = requiredString(data?.accountId);
@@ -77,11 +84,23 @@ export async function resolveAnalyticsScope(query: AnalyticsQuery, firebaseIdTok
   return { clientId, campaigns: scopes };
 }
 
+// One per concert covered by the scope (a single-concert query has exactly
+// one). Each result row from BigQuery carries its own campaign_name, which
+// the repository matches against a group's namePatterns (same matchesConcert
+// logic used everywhere else) to find which concert, and so which
+// returnPercent, that row belongs to, even when several concerts' campaigns
+// are combined in one "resumen" query.
+export interface ConcertReturnPercentGroup {
+  namePatterns: string[];
+  returnPercent?: number;
+}
+
 export interface ConcertAnalyticsScope {
   clientId: string;
   namePatterns: string[];
   excludedCampaignIds: string[];
   manualSources: ConcertManualSource[];
+  returnPercentGroups: ConcertReturnPercentGroup[];
 }
 
 /**
@@ -122,6 +141,7 @@ export async function resolveConcertScope(query: ConcertQuery, firebaseIdToken?:
       namePatterns,
       excludedCampaignIds: concertExcludedCampaignIds(concert.data),
       manualSources: manualSources(concert.data.manualSources),
+      returnPercentGroups: [{ namePatterns, returnPercent: concertReturnPercent(concert.data) }],
     };
   }
 
@@ -138,6 +158,9 @@ export async function resolveConcertScope(query: ConcertQuery, firebaseIdToken?:
     namePatterns,
     excludedCampaignIds,
     manualSources: matchingConcerts.flatMap((document) => manualSources(document.data.manualSources)),
+    returnPercentGroups: matchingConcerts
+      .map((document) => ({ namePatterns: concertNamePatterns(document.data), returnPercent: concertReturnPercent(document.data) }))
+      .filter((group) => group.namePatterns.length > 0),
   };
 }
 

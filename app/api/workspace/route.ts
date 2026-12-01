@@ -102,6 +102,7 @@ export async function GET(request: Request) {
           excludedCampaignIds: concertExcludedCampaignIds(data),
           evidencePhotos: evidencePhotos(data.evidencePhotos),
           manualSources: manualSources(data.manualSources),
+          returnPercent: typeof data.returnPercent === "number" ? data.returnPercent : undefined,
         }];
       }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "es"));

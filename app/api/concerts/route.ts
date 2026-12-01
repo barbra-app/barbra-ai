@@ -83,12 +83,15 @@ function parseNamePatterns(value: FormDataEntryValue | null) {
   }
 }
 
+const returnPercentField = z.coerce.number().finite().min(0).max(500).optional();
+
 const CreateConcertSchema = z.object({
   organizationId: z.string().min(1).max(120),
   projectId: z.string().min(1).max(120),
   artistId: z.string().min(1).max(120),
   displayName: z.string().min(1).max(200),
   eventDate: z.string().date().optional(),
+  returnPercent: returnPercentField,
 });
 
 export async function POST(request: Request) {
@@ -102,6 +105,7 @@ export async function POST(request: Request) {
     artistId: form.get("artistId"),
     displayName: form.get("displayName"),
     eventDate: form.get("eventDate") || undefined,
+    returnPercent: form.get("returnPercent") || undefined,
   });
   const namePatterns = parseNamePatterns(form.get("namePatterns"));
   if (!parsed.success || !namePatterns) {
@@ -136,6 +140,7 @@ export async function POST(request: Request) {
       namePatterns,
       ...(photoUrl ? { photoUrl } : {}),
       ...(parsed.data.eventDate ? { eventDate: parsed.data.eventDate } : {}),
+      ...(parsed.data.returnPercent !== undefined ? { returnPercent: parsed.data.returnPercent } : {}),
     }, firebaseIdToken);
 
     try {
@@ -162,6 +167,7 @@ export async function POST(request: Request) {
           namePatterns,
           photoUrl,
           eventDate: parsed.data.eventDate,
+          returnPercent: parsed.data.returnPercent,
         },
       },
       { status: 201 },
@@ -191,6 +197,7 @@ const UpdateConcertSchema = z.object({
   artistId: z.string().min(1).max(120),
   displayName: z.string().min(1).max(200),
   eventDate: z.string().date().optional(),
+  returnPercent: returnPercentField,
 });
 
 export async function PATCH(request: Request) {
@@ -205,6 +212,7 @@ export async function PATCH(request: Request) {
     artistId: form.get("artistId"),
     displayName: form.get("displayName"),
     eventDate: form.get("eventDate") || undefined,
+    returnPercent: form.get("returnPercent") || undefined,
   });
   const namePatterns = parseNamePatterns(form.get("namePatterns"));
   if (!parsed.success || !namePatterns) {
@@ -238,6 +246,7 @@ export async function PATCH(request: Request) {
       namePatterns,
       ...(photoUrl ? { photoUrl } : {}),
       ...(parsed.data.eventDate ? { eventDate: parsed.data.eventDate } : {}),
+      ...(parsed.data.returnPercent !== undefined ? { returnPercent: parsed.data.returnPercent } : {}),
     }, firebaseIdToken);
 
     return NextResponse.json({
@@ -249,6 +258,7 @@ export async function PATCH(request: Request) {
         namePatterns,
         eventDate: parsed.data.eventDate ?? (existing.data.eventDate ? String(existing.data.eventDate) : undefined),
         photoUrl: photoUrl ?? (existing.data.photoUrl ? String(existing.data.photoUrl) : undefined),
+        returnPercent: parsed.data.returnPercent ?? (typeof existing.data.returnPercent === "number" ? existing.data.returnPercent : undefined),
       },
     });
   } catch (error) {

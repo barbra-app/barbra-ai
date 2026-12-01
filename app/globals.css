@@ -207,7 +207,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .segment-sources-info:hover, .segment-sources-info:focus-within { color: var(--color-muted); }
 .segment-sources-popover { position: absolute; z-index: 20; top: calc(100% + var(--space-2)); right: -0.5rem; width: max-content; max-width: min(11rem, calc(100vw - 2rem)); padding: var(--space-2) var(--space-3); border: var(--rule-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-xs); line-height: 1.35; white-space: normal; box-shadow: var(--shadow-float); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .segment-sources-info:hover .segment-sources-popover, .segment-sources-info:focus-within .segment-sources-popover { opacity: 1; visibility: visible; transform: translateY(0); }
-.segment-metric-menu { position: relative; flex: 0 0 auto; }
+.segment-metric-menu, .export-menu { position: relative; flex: 0 0 auto; }
 .segment-metric-trigger { width: 1.75rem; height: 1.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-subtle); cursor: pointer; }
 .segment-metric-trigger:hover { background: var(--color-surface-muted); color: var(--color-ink); }
 .segment-metric-popover { position: absolute; z-index: 20; top: calc(100% + var(--space-2)); right: 0; width: max-content; min-width: 9rem; padding: var(--space-1); border: var(--rule-strong); border-radius: var(--radius-control); background: var(--color-surface); box-shadow: var(--shadow-float); }
@@ -587,6 +587,11 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .auth-submit { width: 100%; min-height: 2.75rem; padding: 0 var(--space-4); display: grid; grid-template-columns: 1rem minmax(0, 1fr) 1rem; align-items: center; gap: var(--space-3); border-radius: var(--radius-control); font-size: var(--text-sm); font-weight: 650; }
 .auth-submit { border: 0; background: var(--color-ink); color: var(--color-ink-inverse); }
 .auth-submit:hover { background: var(--color-accent); color: var(--color-accent-ink); }
+/* The chip-based NamePatternsInput reads visually denser than a plain
+   <input>, so the default .auth-field gap isn't enough breathing room
+   before the Guardar/Borrar row below it — matching the gap the artist
+   form already has above its own button row. */
+.name-patterns-field { margin-bottom: var(--space-3); }
 .artist-form-actions { display: flex; gap: var(--space-2); }
 .artist-form-actions .auth-submit { width: auto; flex: 1 1 auto; }
 .artist-delete-button { flex: 0 0 auto; min-height: 2.75rem; padding: 0 var(--space-4); border: var(--rule-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-negative); font-size: var(--text-sm); font-weight: 650; }
