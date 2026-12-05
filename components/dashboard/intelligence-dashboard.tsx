@@ -297,15 +297,15 @@ export function IntelligenceDashboard() {
         </div>
 
         <nav className="product-nav" aria-label="Navegación principal">
-          <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}><LayoutDashboard className="size-4" />Dashboard</button>
-          <button className={view === "concerts" ? "active" : ""} onClick={() => setView("concerts")}><Megaphone className="size-4" />Campañas</button>
+          <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}><LayoutDashboard className="size-4" /><span>Dashboard</span></button>
+          <button className={view === "concerts" ? "active" : ""} onClick={() => setView("concerts")}><Megaphone className="size-4" /><span>Campañas</span></button>
           <button
             className={cn("product-nav-advisor", advisorOpen && "active")}
             onClick={() => setAdvisorOpen((open) => !open)}
             aria-expanded={advisorOpen}
             aria-controls="advisor-panel"
           >
-            <Sparkles className="size-4" />Intelligence
+            <Sparkles className="size-4" /><span>Intelligence</span>
           </button>
         </nav>
 
