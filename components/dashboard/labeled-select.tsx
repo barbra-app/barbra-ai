@@ -40,11 +40,14 @@ export function LabeledSelect({
     function updatePosition() {
       const rect = rootRef.current?.getBoundingClientRect();
       if (!rect) return;
+      const minWidth = Math.max(rect.width, 192);
+      // Anchoring strictly to the control's left edge overflows off-screen
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - 16 - minWidth));
       setPosition({
         top: rect.bottom + 8,
-        left: rect.left,
-        minWidth: Math.max(rect.width, 192),
-        maxWidth: Math.max(window.innerWidth - rect.left - 16, 192),
+        left,
+        minWidth,
+        maxWidth: window.innerWidth - left - 16,
       });
     }
     updatePosition();
