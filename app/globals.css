@@ -30,6 +30,11 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .product-nav { grid-column: 1 / -1; order: 3; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-round); background: var(--color-surface-muted); }
 .product-nav button { flex: 1 1 0; justify-content: center; min-height: 2.5rem; padding: 0 var(--space-4); display: inline-flex; align-items: center; gap: var(--space-2); border: 0; border-radius: var(--radius-round); background: transparent; color: var(--color-muted); font-size: var(--text-sm); }
 .product-nav .product-nav-advisor { display: inline-flex; }
+@media (max-width: 30rem) {
+  .product-nav button:not(.active) { flex: 0 0 auto; padding: 0 var(--space-3); }
+  .product-nav button:not(.active) span { display: none; }
+  .product-nav button.active { flex: 1 1 auto; }
+}
 .product-nav button:hover { color: var(--color-ink); }
 .product-nav button.active { background: var(--color-ink); color: var(--color-ink-inverse); }
 .topbar-actions { justify-self: end; gap: var(--space-2); }
@@ -293,7 +298,10 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .concert-breakdown-toggle:hover { background: var(--color-surface-muted); }
 .concert-breakdown-platform { display: flex; align-items: center; gap: var(--space-2); }
 .concert-breakdown-platform .is-open { transform: rotate(180deg); }
-.concert-breakdown-platform svg { transition: transform var(--dur-fast) var(--ease-out); }
+.concert-breakdown-platform svg { flex-shrink: 0; transition: transform var(--dur-fast) var(--ease-out); }
+/* Keeps each metric's mobile-only label out of the desktop grid */
+.concert-breakdown-cell { display: contents; }
+.concert-breakdown-cell-label { display: none; }
 .concert-campaign-list { padding: 0 0 var(--space-2) var(--space-6); }
 .concert-campaign-row { border-bottom: var(--rule); color: var(--color-muted); }
 .concert-campaign-row:last-child { border-bottom: 0; }
@@ -305,7 +313,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .concert-manual-popover { top: auto; bottom: calc(100% + var(--space-2)); right: auto; left: -0.5rem; max-width: min(18rem, calc(100vw - 2rem)); display: grid; gap: var(--space-1); text-align: left; }
 .concert-manual-popover strong { font-weight: 650; }
 .concert-manual-notes { white-space: pre-line; color: var(--color-muted); }
-.concert-manual-last { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.concert-manual-last { display: contents; }
+.concert-manual-last-value { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .concert-manual-edit { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-muted); cursor: pointer; }
 .concert-manual-edit:hover { background: var(--color-surface-muted); color: var(--color-accent); }
 .concert-manual-footnote { margin: var(--space-2) 0 0; color: var(--color-subtle); font-size: 0.6875rem; }
@@ -430,6 +439,16 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
   .user-management-table td { border-bottom: 0; padding: var(--space-1) 0; }
   .user-management-heading { flex-wrap: wrap; }
   .user-management-create-button { width: 100%; justify-content: center; }
+  .notifications-panel { inset: 7.75rem var(--space-4) auto auto; width: calc(100% - 2 * var(--space-4)); }
+
+  /* Same stacked-card treatment as .user-management-table above */
+  .concert-breakdown-table { overflow-x: visible; }
+  .concert-breakdown-header { display: none; }
+  .concert-breakdown-row { grid-template-columns: 1fr; gap: 0; padding: var(--space-3) var(--space-4); }
+  .concert-breakdown-platform { padding-bottom: var(--space-2); font-weight: 650; }
+  .concert-breakdown-cell { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; }
+  .concert-breakdown-cell-label { display: inline; color: var(--color-subtle); font-weight: 600; }
+  .concert-manual-last { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; }
 }
 
 @keyframes event-dialog-in { from { opacity: 0; transform: translateY(0.5rem); } }

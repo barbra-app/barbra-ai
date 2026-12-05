@@ -454,11 +454,11 @@ export function ConcertsView({
                         {platformDot && <span className={`select-dot select-dot-${platformDot}`} aria-hidden="true" />}
                         {sourceLabel(row.source)}
                       </span>
-                      <span>{formatNumber(row.impressions)}</span>
-                      <span>{formatNumber(row.clicks)}</span>
-                      <span>{formatNumber(row.conversions)}</span>
-                      <span>{formatPercent(row.ctr)}</span>
-                      <span>{formatCurrency(row.billedSpend, summary.currency)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{formatNumber(row.impressions)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(row.clicks)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(row.conversions)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(row.ctr)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(row.billedSpend, summary.currency)}</span>
                     </button>
                     {expanded && (
                       <div className="concert-campaign-list">
@@ -471,11 +471,11 @@ export function ConcertsView({
                                 {campaignDots[index] && <span className={`select-dot select-dot-${campaignDots[index]}`} aria-hidden="true" />}
                                 {campaign.campaignName}
                               </span>
-                              <span>{formatNumber(campaign.impressions)}</span>
-                              <span>{formatNumber(campaign.clicks)}</span>
-                              <span>{formatNumber(campaign.conversions)}</span>
-                              <span>{formatPercent(campaign.ctr)}</span>
-                              <span>{formatCurrency(campaign.billedSpend, summary.currency)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{formatNumber(campaign.impressions)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(campaign.clicks)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(campaign.conversions)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(campaign.ctr)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(campaign.billedSpend, summary.currency)}</span>
                             </div>
                           ))
                         )}
@@ -500,22 +500,25 @@ export function ConcertsView({
                       </span>
                     </button>
                   </span>
-                  <span>{source.impressions === null ? "—" : formatNumber(source.impressions)}</span>
-                  <span>{source.clicks === null ? "—" : formatNumber(source.clicks)}</span>
-                  <span>{source.conversions === null ? "—" : formatNumber(source.conversions)}</span>
-                  <span>{source.ctr === null ? "—" : formatPercent(source.ctr)}</span>
-                  <span className="concert-manual-last">
-                    {source.billedSpend === null ? "—" : formatCurrency(source.billedSpend, summary.currency)}
-                    {isAdmin && activeConcert && (
-                      <button
-                        type="button"
-                        className="concert-manual-edit"
-                        aria-label={`Editar fuente ${source.platform}`}
-                        onClick={() => openManualSource(source)}
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                    )}
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{source.impressions === null ? "—" : formatNumber(source.impressions)}</span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{source.clicks === null ? "—" : formatNumber(source.clicks)}</span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{source.conversions === null ? "—" : formatNumber(source.conversions)}</span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{source.ctr === null ? "—" : formatPercent(source.ctr)}</span>
+                  <span className="concert-breakdown-cell concert-manual-last">
+                    <span className="concert-breakdown-cell-label">Gasto</span>
+                    <span className="concert-manual-last-value">
+                      {source.billedSpend === null ? "—" : formatCurrency(source.billedSpend, summary.currency)}
+                      {isAdmin && activeConcert && (
+                        <button
+                          type="button"
+                          className="concert-manual-edit"
+                          aria-label={`Editar fuente ${source.platform}`}
+                          onClick={() => openManualSource(source)}
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                      )}
+                    </span>
                   </span>
                 </div>
               ))}
