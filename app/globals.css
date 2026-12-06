@@ -33,7 +33,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 @media (max-width: 30rem) {
   .product-nav { justify-content: space-between; }
   .product-nav button { flex: 0 0 auto; padding: 0 var(--space-3); }
-  .product-nav button.active { padding: 0 var(--space-6); }
+  .product-nav button.active { padding: 0 var(--space-8); }
   .product-nav button:not(.active) span { display: none; }
 }
 .product-nav button:hover { color: var(--color-ink); }
@@ -336,6 +336,12 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
   .add-event-button span { display: none; }
   .event-edit-trigger { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
   .event-edit-trigger span { display: none; }
+
+  /* Lets the edit button float at the title's top-right corner instead of
+     wrapping below the whole name+subtitle block, now that it's icon-only. */
+  .dashboard-hero { position: relative; }
+  .dashboard-hero-text { padding-right: 3.25rem; }
+  .dashboard-hero-actions { position: absolute; top: 0; right: 0; }
 }
 
 .event-dialog { width: min(32rem, calc(100vw - 2rem)); margin: auto; padding: 0; border: 0; border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-float); }
