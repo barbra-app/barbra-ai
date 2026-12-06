@@ -364,7 +364,7 @@ export function ConcertsView({
     <main className="dashboard-main" ref={exportContainerRef}>
       {coverPhotoUrl && <CoverPhoto src={coverPhotoUrl} avatarSrc={activeArtist?.photoUrl} />}
       <section className="dashboard-hero">
-        <div>
+        <div className="dashboard-hero-text">
           <div className="artist-identity">
             {!coverPhotoUrl && activeArtist?.photoUrl && <img className="artist-avatar" src={activeArtist.photoUrl} alt="" />}
             <h1>{activeArtistName ?? projectName ?? "Conciertos"}</h1>
