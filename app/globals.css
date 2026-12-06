@@ -33,6 +33,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 @media (max-width: 30rem) {
   .product-nav { justify-content: space-between; }
   .product-nav button { flex: 0 0 auto; padding: 0 var(--space-3); }
+  .product-nav button.active { padding: 0 var(--space-6); }
   .product-nav button:not(.active) span { display: none; }
 }
 .product-nav button:hover { color: var(--color-ink); }
@@ -330,6 +331,12 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
 .add-event-button:hover { background: var(--color-accent); color: var(--color-accent-ink); }
 .edit-event-button { flex: 0 0 auto; min-height: 2.75rem; padding: 0 var(--space-4); display: inline-flex; align-items: center; gap: var(--space-2); border: var(--rule-strong); border-radius: var(--radius-round); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-sm); font-weight: 650; }
 .edit-event-button:hover { border-color: var(--color-accent); color: var(--color-accent); }
+@media (max-width: 30rem) {
+  .add-event-button { width: 2.75rem; padding: 0; justify-content: center; }
+  .add-event-button span { display: none; }
+  .event-edit-trigger { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
+  .event-edit-trigger span { display: none; }
+}
 
 .event-dialog { width: min(32rem, calc(100vw - 2rem)); margin: auto; padding: 0; border: 0; border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-float); }
 .event-dialog::backdrop { background: oklch(0% 0 0 / 0.45); }
@@ -441,11 +448,12 @@ button:disabled { cursor: not-allowed; opacity: 0.55; background-color: var(--co
   .user-management-create-button { width: 100%; justify-content: center; }
   .notifications-panel { inset: 7.75rem var(--space-4) auto auto; width: calc(100% - 2 * var(--space-4)); }
 
-  /* Same stacked-card treatment as .user-management-table above */
-  .concert-breakdown-table { overflow-x: visible; }
-  .concert-breakdown-header { display: none; }
-  .concert-breakdown-row { grid-template-columns: 1fr; gap: 0; padding: var(--space-3) var(--space-4); }
-  .concert-breakdown-platform { padding-bottom: var(--space-2); font-weight: 650; }
+  /* Same stacked-card treatment as .user-management-table above — scoped to
+     the platform breakdown only*/
+  .concert-platform-breakdown { overflow-x: visible; }
+  .concert-platform-breakdown .concert-breakdown-header { display: none; }
+  .concert-platform-breakdown .concert-breakdown-row { grid-template-columns: 1fr; gap: 0; padding: var(--space-3) var(--space-4); }
+  .concert-platform-breakdown .concert-breakdown-platform { padding-bottom: var(--space-2); font-weight: 650; }
   .concert-breakdown-cell { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; }
   .concert-breakdown-cell-label { display: inline; color: var(--color-subtle); font-weight: 600; }
   .concert-manual-last { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; }

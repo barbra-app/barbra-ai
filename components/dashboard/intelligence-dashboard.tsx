@@ -387,7 +387,7 @@ export function IntelligenceDashboard() {
               className="add-event-button"
               onClick={() => addEventDialogRef.current?.showModal()}
             >
-              <Plus className="size-4" />Agregar evento
+              <Plus className="size-4" /><span>Agregar evento</span>
             </button>
           )}
         </div>
