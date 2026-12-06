@@ -456,11 +456,11 @@ export function ConcertsView({
                         {platformDot && <span className={`select-dot select-dot-${platformDot}`} aria-hidden="true" />}
                         {sourceLabel(row.source)}
                       </span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{formatNumber(row.impressions)}</span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(row.clicks)}</span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(row.conversions)}</span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(row.ctr)}</span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, summary.currency)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span><span>{formatNumber(row.impressions)}</span></span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span><span>{formatNumber(row.clicks)}</span></span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span><span>{formatNumber(row.conversions)}</span></span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span><span>{formatPercent(row.ctr)}</span></span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span><span>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, summary.currency)}</span></span>
                     </button>
                     {expanded && (
                       <div className="concert-campaign-list">
@@ -473,11 +473,11 @@ export function ConcertsView({
                                 {campaignDots[index] && <span className={`select-dot select-dot-${campaignDots[index]}`} aria-hidden="true" />}
                                 {campaign.campaignName}
                               </span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{formatNumber(campaign.impressions)}</span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(campaign.clicks)}</span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(campaign.conversions)}</span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(campaign.ctr)}</span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(showRealSpend ? campaign.spend : campaign.billedSpend, summary.currency)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span><span>{formatNumber(campaign.impressions)}</span></span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span><span>{formatNumber(campaign.clicks)}</span></span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span><span>{formatNumber(campaign.conversions)}</span></span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span><span>{formatPercent(campaign.ctr)}</span></span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span><span>{formatCurrency(showRealSpend ? campaign.spend : campaign.billedSpend, summary.currency)}</span></span>
                             </div>
                           ))
                         )}
@@ -502,10 +502,10 @@ export function ConcertsView({
                       </span>
                     </button>
                   </span>
-                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span>{source.impressions === null ? "—" : formatNumber(source.impressions)}</span>
-                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{source.clicks === null ? "—" : formatNumber(source.clicks)}</span>
-                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{source.conversions === null ? "—" : formatNumber(source.conversions)}</span>
-                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{source.ctr === null ? "—" : formatPercent(source.ctr)}</span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Impresiones</span><span>{source.impressions === null ? "—" : formatNumber(source.impressions)}</span></span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span><span>{source.clicks === null ? "—" : formatNumber(source.clicks)}</span></span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span><span>{source.conversions === null ? "—" : formatNumber(source.conversions)}</span></span>
+                  <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span><span>{source.ctr === null ? "—" : formatPercent(source.ctr)}</span></span>
                   <span className="concert-breakdown-cell concert-manual-last">
                     <span className="concert-breakdown-cell-label">Gasto</span>
                     <span className="concert-manual-last-value">
