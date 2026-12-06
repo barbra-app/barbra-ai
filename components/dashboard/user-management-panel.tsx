@@ -8,17 +8,20 @@ import { getFirebaseAuth, getFirebaseIdToken } from "@/lib/firebase/client";
 import { useConfirmDialog } from "./confirm-dialog";
 import { LabeledSelect } from "./labeled-select";
 
+type ManagedRole = "admin" | "user" | "accounting";
+
 interface ManagedUser {
   uid: string;
   name: string;
   email: string;
-  role: "admin" | "user";
+  role: ManagedRole;
   organizationId: string | null;
 }
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Administrador" },
   { value: "user", label: "Cliente" },
+  { value: "accounting", label: "Contabilidad" },
 ];
 
 export function UserManagementPanel({
@@ -35,7 +38,7 @@ export function UserManagementPanel({
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"admin" | "user">("user");
+  const [role, setRole] = useState<ManagedRole>("user");
   const [organizationId, setOrganizationId] = useState(organizations[0]?.id ?? "");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export function UserManagementPanel({
 
   async function createUser(event: FormEvent) {
     event.preventDefault();
-    if (role === "user" && !organizationId) {
+    if (role !== "admin" && !organizationId) {
       setCreateError("Selecciona una organización");
       return;
     }
@@ -88,7 +91,7 @@ export function UserManagementPanel({
       const response = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ name, email, role, organizationId: role === "user" ? organizationId : undefined }),
+        body: JSON.stringify({ name, email, role, organizationId: role !== "admin" ? organizationId : undefined }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "No fue posible crear el usuario");
@@ -111,7 +114,7 @@ export function UserManagementPanel({
     }
   }
 
-  async function updateUser(uid: string, patch: { name?: string; role: "admin" | "user"; organizationId: string | null }) {
+  async function updateUser(uid: string, patch: { name?: string; role: ManagedRole; organizationId: string | null }) {
     setSavingUid(uid);
     setLoadError(null);
     try {
@@ -123,7 +126,7 @@ export function UserManagementPanel({
           uid,
           ...(patch.name ? { name: patch.name } : {}),
           role: patch.role,
-          organizationId: patch.role === "user" ? patch.organizationId ?? undefined : undefined,
+          organizationId: patch.role !== "admin" ? patch.organizationId ?? undefined : undefined,
         }),
       });
       const payload = await response.json();
@@ -226,7 +229,7 @@ export function UserManagementPanel({
                     hideLabel
                     value={item.role}
                     onChange={(value) => updateUser(item.uid, {
-                      role: value as "admin" | "user",
+                      role: value as ManagedRole,
                       organizationId: value === "admin" ? null : item.organizationId ?? organizations[0]?.id ?? null,
                     })}
                     options={ROLE_OPTIONS}
@@ -234,12 +237,12 @@ export function UserManagementPanel({
                   />
                 </td>
                 <td>
-                  {item.role === "user" ? (
+                  {item.role !== "admin" ? (
                     <LabeledSelect
                       label="Organización"
                       hideLabel
                       value={item.organizationId ?? ""}
-                      onChange={(value) => updateUser(item.uid, { role: "user", organizationId: value })}
+                      onChange={(value) => updateUser(item.uid, { role: item.role, organizationId: value })}
                       options={organizations.map((org) => ({ value: org.id, label: org.name }))}
                       disabled={savingUid === item.uid}
                     />
@@ -294,8 +297,8 @@ export function UserManagementPanel({
             <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="correo@dominio.com" required />
           </div>
           <div className="identity-row identity-row-after-select">
-            <LabeledSelect label="Rol" value={role} onChange={(value) => setRole(value as "admin" | "user")} options={ROLE_OPTIONS} />
-            {role === "user" && (
+            <LabeledSelect label="Rol" value={role} onChange={(value) => setRole(value as ManagedRole)} options={ROLE_OPTIONS} />
+            {role !== "admin" && (
               <LabeledSelect
                 label="Organización"
                 value={organizationId}

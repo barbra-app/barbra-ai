@@ -41,7 +41,7 @@ function formatColumn(sheet: ExcelJS.Worksheet, headerRowNumber: number, columnI
   }
 }
 
-function appendBreakdownSheet(workbook: ExcelJS.Workbook, sheetName: string, columnLabel: string, rows: ConcertSegmentBreakdown[], sources: string[]) {
+function appendBreakdownSheet(workbook: ExcelJS.Workbook, sheetName: string, columnLabel: string, rows: ConcertSegmentBreakdown[], sources: string[], showRealSpend: boolean) {
   if (rows.length === 0) return;
   const hasSource = rows.some((row) => row.source);
   const headers = [columnLabel, ...(hasSource ? ["Red"] : []), "Impresiones", "Clics", "Conversiones", "Gasto"];
@@ -50,7 +50,7 @@ function appendBreakdownSheet(workbook: ExcelJS.Workbook, sheetName: string, col
   const headerRowNumber = sheet.rowCount + 1;
   addHeaderRow(sheet, headers);
   for (const row of rows) {
-    sheet.addRow([row.label, ...(hasSource ? [row.source ? sourceLabel(row.source) : ""] : []), row.impressions, row.clicks, row.conversions, row.billedSpend]);
+    sheet.addRow([row.label, ...(hasSource ? [row.source ? sourceLabel(row.source) : ""] : []), row.impressions, row.clicks, row.conversions, showRealSpend ? row.spend : row.billedSpend]);
   }
   const firstMetricColumn = hasSource ? 3 : 2;
   for (let column = firstMetricColumn; column < firstMetricColumn + 4; column += 1) formatColumn(sheet, headerRowNumber, column, INT_FORMAT);
@@ -61,6 +61,7 @@ export async function downloadConcertWorkbook(
   concert: Concert,
   summary: ConcertSummary,
   manualSources: ConcertManualSource[],
+  showRealSpend = false,
 ) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Barbra Intelligence";
@@ -72,7 +73,7 @@ export async function downloadConcertWorkbook(
   summarySheet.addRow(["Clics", summary.total.clicks]).getCell(2).numFmt = INT_FORMAT;
   summarySheet.addRow(["Conversiones", summary.total.conversions]).getCell(2).numFmt = INT_FORMAT;
   summarySheet.addRow(["CTR", summary.total.ctr]).getCell(2).numFmt = PERCENT_FORMAT;
-  summarySheet.addRow(["Gasto", summary.total.billedSpend]).getCell(2).numFmt = INT_FORMAT;
+  summarySheet.addRow(["Gasto", showRealSpend ? summary.total.spend : summary.total.billedSpend]).getCell(2).numFmt = INT_FORMAT;
   if (manualSources.length > 0) {
     summarySheet.addRow([]);
     addNote(summarySheet, 'Incluye las fuentes manuales (ver hoja "Fuentes manuales")', 2);
@@ -84,9 +85,9 @@ export async function downloadConcertWorkbook(
   addHeaderRow(platformSheet, platformHeaders);
   const platformHeaderRow = 1;
   for (const platform of summary.byPlatform) {
-    platformSheet.addRow([sourceLabel(platform.source), "", platform.impressions, platform.clicks, platform.conversions, platform.ctr, platform.billedSpend]);
+    platformSheet.addRow([sourceLabel(platform.source), "", platform.impressions, platform.clicks, platform.conversions, platform.ctr, showRealSpend ? platform.spend : platform.billedSpend]);
     for (const campaign of platform.campaigns) {
-      platformSheet.addRow([sourceLabel(platform.source), campaign.campaignName, campaign.impressions, campaign.clicks, campaign.conversions, campaign.ctr, campaign.billedSpend]);
+      platformSheet.addRow([sourceLabel(platform.source), campaign.campaignName, campaign.impressions, campaign.clicks, campaign.conversions, campaign.ctr, showRealSpend ? campaign.spend : campaign.billedSpend]);
     }
   }
   for (const source of manualSources) {
@@ -126,18 +127,18 @@ export async function downloadConcertWorkbook(
     setColumnWidths(manualSheet, [18, 10, 14, 12, 14, 10, 16, 14, 14, 36]);
   }
 
-  appendBreakdownSheet(workbook, "Dispositivo", "Dispositivo", summary.deviceBreakdown, DEVICE_GEO_SOURCES);
-  appendBreakdownSheet(workbook, "Región", "Región", summary.geoBreakdown, DEVICE_GEO_SOURCES);
-  appendBreakdownSheet(workbook, "Edad", "Edad", summary.ageBreakdown, DEMOGRAPHICS_SOURCES);
-  appendBreakdownSheet(workbook, "Sexo", "Sexo", summary.genderBreakdown, DEMOGRAPHICS_SOURCES);
-  appendBreakdownSheet(workbook, "Flujo por red", "Red", summary.publisherPlatformBreakdown, PLATFORM_BREAKDOWN_SOURCES);
+  appendBreakdownSheet(workbook, "Dispositivo", "Dispositivo", summary.deviceBreakdown, DEVICE_GEO_SOURCES, showRealSpend);
+  appendBreakdownSheet(workbook, "Región", "Región", summary.geoBreakdown, DEVICE_GEO_SOURCES, showRealSpend);
+  appendBreakdownSheet(workbook, "Edad", "Edad", summary.ageBreakdown, DEMOGRAPHICS_SOURCES, showRealSpend);
+  appendBreakdownSheet(workbook, "Sexo", "Sexo", summary.genderBreakdown, DEMOGRAPHICS_SOURCES, showRealSpend);
+  appendBreakdownSheet(workbook, "Flujo por red", "Red", summary.publisherPlatformBreakdown, PLATFORM_BREAKDOWN_SOURCES, showRealSpend);
 
   if (summary.trend.length > 0) {
     const trendSheet = workbook.addWorksheet("Tendencia");
     addHeaderRow(trendSheet, ["Fecha", "Gasto", "Conversiones"]);
     const trendHeaderRow = 1;
     for (const point of summary.trend) {
-      trendSheet.addRow([point.date, point.billedSpend, point.conversions]);
+      trendSheet.addRow([point.date, showRealSpend ? point.spend : point.billedSpend, point.conversions]);
     }
     formatColumn(trendSheet, trendHeaderRow, 2, INT_FORMAT);
     formatColumn(trendSheet, trendHeaderRow, 3, INT_FORMAT);

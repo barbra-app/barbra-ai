@@ -416,6 +416,7 @@ export function IntelligenceDashboard() {
             artistId={artistId}
             concertId={concertId}
             isAdmin={workspace.user.role === "admin"}
+            showRealSpend={workspace.user.role === "accounting"}
             range={range}
             startDate={customStartDate}
             endDate={customEndDate}

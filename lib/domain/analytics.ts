@@ -1,7 +1,7 @@
 export type DateRangePreset = "7d" | "30d" | "90d" | "all";
 export type DateRange = DateRangePreset | "custom";
 export type CampaignStatus = "active" | "paused" | "completed";
-export type MemberRole = "admin" | "user";
+export type MemberRole = "admin" | "user" | "accounting";
 
 export interface Organization {
   id: string;
@@ -145,6 +145,9 @@ export interface ConcertCreative {
   // billedSpend (real spend * 1.6) / conversions; only set alongside the
   // metrics above.
   costPerConversion?: number;
+  // Same as costPerConversion but against the raw, unmarked-up spend — shown
+  // instead of costPerConversion to the "accounting" role.
+  costPerConversionReal?: number;
 }
 
 export interface ConcertCampaignBreakdown {
@@ -181,6 +184,7 @@ export interface ConcertPlatformBreakdown {
 
 export interface ConcertTrendPoint {
   date: string;
+  spend: number;
   billedSpend: number;
   conversions: number;
 }

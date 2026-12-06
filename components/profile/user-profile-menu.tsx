@@ -18,6 +18,7 @@ export function UserProfileMenu({ user, organizationName, organizationCount, pro
   const panelRef = useRef<HTMLElement>(null);
   const initials = user.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const admin = user.role === "admin";
+  const accounting = user.role === "accounting";
 
   async function signOut() {
     if (!isFirebaseAuthEnabled()) return;
@@ -48,7 +49,7 @@ export function UserProfileMenu({ user, organizationName, organizationCount, pro
           <div className="profile-role">
             <span>{admin ? <ShieldCheck className="size-4" /> : <UserRound className="size-4" />}</span>
             <div>
-              <strong>{admin ? "Administrador" : "Usuario"}</strong>
+              <strong>{admin ? "Administrador" : accounting ? "Contabilidad" : "Usuario"}</strong>
               <p>{admin ? "Acceso global a Barbra Intelligence" : `Acceso asignado a ${organizationName ?? "tu organización"}`}</p>
             </div>
             <Check className="size-4" />

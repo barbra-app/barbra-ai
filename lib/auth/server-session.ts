@@ -20,7 +20,9 @@ export async function getRequestUser(request: Request): Promise<AppUser> {
   const document = await getFirestoreDocument("users", decoded.uid, useServiceAccount ? undefined : token);
   if (document.exists) {
     const profile = document.data;
-    const role = profile.role === "admin" || profile.role === "owner" ? "admin" : "user";
+    const role = profile.role === "admin" || profile.role === "owner"
+      ? "admin"
+      : profile.role === "accounting" ? "accounting" : "user";
     const legacyOrganizationIds = Array.isArray(profile.organizationIds) ? profile.organizationIds.map(String) : [];
     const organizationId = profile.organizationId
       ? String(profile.organizationId)
@@ -38,7 +40,7 @@ export async function getRequestUser(request: Request): Promise<AppUser> {
 
   const claim = decoded.barbra && typeof decoded.barbra === "object" ? decoded.barbra as Record<string, unknown> : null;
   if (claim) {
-    const role = claim.role === "admin" ? "admin" : "user";
+    const role = claim.role === "admin" ? "admin" : claim.role === "accounting" ? "accounting" : "user";
     const organizationId = typeof claim.organizationId === "string" ? claim.organizationId : null;
     const projectIds = Array.isArray(claim.projectIds) ? claim.projectIds.map(String) : [];
     return {

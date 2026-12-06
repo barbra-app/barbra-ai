@@ -63,7 +63,7 @@ const PLATFORM_COLORS = [
   "var(--color-chart-4)",
 ];
 
-type SegmentMetricKey = "impressions" | "clicks" | "conversions" | "billedSpend";
+type SegmentMetricKey = "impressions" | "clicks" | "conversions" | "billedSpend" | "spend";
 const SEGMENT_METRIC_OPTIONS: { value: SegmentMetricKey; label: string; format: "number" | "currency" }[] = [
   { value: "impressions", label: "Impresiones", format: "number" },
   { value: "clicks", label: "Clics", format: "number" },
@@ -219,6 +219,7 @@ export function ConcertsView({
   artistId,
   concertId,
   isAdmin,
+  showRealSpend,
   range,
   startDate,
   endDate,
@@ -237,6 +238,7 @@ export function ConcertsView({
   artistId: string;
   concertId: string;
   isAdmin: boolean;
+  showRealSpend: boolean;
   range: DateRange;
   startDate: string;
   endDate: string;
@@ -316,7 +318,7 @@ export function ConcertsView({
     if (!activeConcert || !summary) return;
     setExporting("excel");
     try {
-      await downloadConcertWorkbook(activeConcert, summary, visibleManualSources.map(({ source }) => source));
+      await downloadConcertWorkbook(activeConcert, summary, visibleManualSources.map(({ source }) => source), showRealSpend);
     } catch (reason) {
       console.error("[export-excel] failed", reason);
       window.alert(reason instanceof Error ? reason.message : "No fue posible generar el Excel");
@@ -409,12 +411,12 @@ export function ConcertsView({
             <ConcertKpi label="Clics" value={formatNumber(summary.total.clicks)} />
             <ConcertKpi label="Conversiones" value={formatNumber(summary.total.conversions)} />
             <ConcertKpi label="CTR" value={formatPercent(summary.total.ctr)} />
-            <ConcertKpi label="Gasto" value={formatCurrency(summary.total.billedSpend, summary.currency)} />
+            <ConcertKpi label="Gasto" value={formatCurrency(showRealSpend ? summary.total.spend : summary.total.billedSpend, summary.currency)} />
           </section>
 
           <section className="analytics-grid">
-            <ConcertTrendChart trend={summary.trend} currency={summary.currency} />
-            <ConcertPlatformMix byPlatform={summary.byPlatform} currency={summary.currency} />
+            <ConcertTrendChart trend={summary.trend} currency={summary.currency} showRealSpend={showRealSpend} />
+            <ConcertPlatformMix byPlatform={summary.byPlatform} currency={summary.currency} showRealSpend={showRealSpend} />
           </section>
 
           <article className="chart-card concert-breakdown-card">
@@ -458,7 +460,7 @@ export function ConcertsView({
                       <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(row.clicks)}</span>
                       <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(row.conversions)}</span>
                       <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(row.ctr)}</span>
-                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(row.billedSpend, summary.currency)}</span>
+                      <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, summary.currency)}</span>
                     </button>
                     {expanded && (
                       <div className="concert-campaign-list">
@@ -475,7 +477,7 @@ export function ConcertsView({
                               <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Clics</span>{formatNumber(campaign.clicks)}</span>
                               <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Conversiones</span>{formatNumber(campaign.conversions)}</span>
                               <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">CTR</span>{formatPercent(campaign.ctr)}</span>
-                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(campaign.billedSpend, summary.currency)}</span>
+                              <span className="concert-breakdown-cell"><span className="concert-breakdown-cell-label">Gasto</span>{formatCurrency(showRealSpend ? campaign.spend : campaign.billedSpend, summary.currency)}</span>
                             </div>
                           ))
                         )}
@@ -531,13 +533,13 @@ export function ConcertsView({
           {(summary.geoBreakdown.length > 0 || summary.ageBreakdown.length > 0 || summary.genderBreakdown.length > 0) && (
             <section className="analytics-grid is-thirds">
               {summary.geoBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Región" rows={summary.geoBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} forceExpanded={forceExpandForExport} />
+                <ConcertSegmentTable title="Región" rows={summary.geoBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} forceExpanded={forceExpandForExport} showRealSpend={showRealSpend} />
               )}
               {summary.ageBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Edad" rows={summary.ageBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} forceExpanded={forceExpandForExport} />
+                <ConcertSegmentTable title="Edad" rows={summary.ageBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} forceExpanded={forceExpandForExport} showRealSpend={showRealSpend} />
               )}
               {summary.genderBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Sexo" rows={summary.genderBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} />
+                <ConcertSegmentTable title="Sexo" rows={summary.genderBreakdown} currency={summary.currency} sources={DEMOGRAPHICS_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} showRealSpend={showRealSpend} />
               )}
             </section>
           )}
@@ -545,7 +547,7 @@ export function ConcertsView({
           {(summary.deviceBreakdown.length > 0 || summary.publisherPlatformBreakdown.length > 0 || visibleManualSources.length > 0) && (
             <section className="analytics-grid is-thirds">
               {summary.deviceBreakdown.length > 0 && (
-                <ConcertSegmentTable title="Dispositivo" rows={summary.deviceBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} />
+                <ConcertSegmentTable title="Dispositivo" rows={summary.deviceBreakdown} currency={summary.currency} sources={DEVICE_GEO_SOURCES} chartType="donut" forceExpanded={forceExpandForExport} showRealSpend={showRealSpend} />
               )}
               {summary.publisherPlatformBreakdown.length > 0 && (
                 <ConcertPlatformFunnel
@@ -553,6 +555,7 @@ export function ConcertsView({
                   currency={summary.currency}
                   wide={visibleManualSources.length === 0}
                   forceExpanded={forceExpandForExport}
+                  showRealSpend={showRealSpend}
                 />
               )}
               {visibleManualSources.length > 0 && (
@@ -563,7 +566,7 @@ export function ConcertsView({
 
           <ConcertComparisonChart platformTrend={summary.platformTrend} currency={summary.currency} />
 
-          <ConcertCreativesGallery byPlatform={summary.byPlatform} currency={summary.currency} forceExpanded={forceExpandForExport} />
+          <ConcertCreativesGallery byPlatform={summary.byPlatform} currency={summary.currency} forceExpanded={forceExpandForExport} showRealSpend={showRealSpend} />
 
           <ConcertEvidenceGallery
             concerts={concerts}
@@ -676,7 +679,7 @@ function useGridColumnCount(itemMinWidthRem: number) {
   return { containerRef, columns };
 }
 
-function ConcertCreativesGallery({ byPlatform, currency, forceExpanded }: { byPlatform: ConcertPlatformBreakdown[]; currency: string; forceExpanded?: boolean }) {
+function ConcertCreativesGallery({ byPlatform, currency, forceExpanded, showRealSpend }: { byPlatform: ConcertPlatformBreakdown[]; currency: string; forceExpanded?: boolean; showRealSpend: boolean }) {
   const items = byPlatform.flatMap((platform) =>
     platform.campaigns.flatMap((campaign) =>
       campaign.creatives.map((creative) => ({
@@ -689,7 +692,7 @@ function ConcertCreativesGallery({ byPlatform, currency, forceExpanded }: { byPl
         impressions: creative.impressions,
         linkClicks: creative.linkClicks,
         conversions: creative.conversions,
-        costPerConversion: creative.costPerConversion,
+        costPerConversion: showRealSpend ? creative.costPerConversionReal : creative.costPerConversion,
       })),
     ),
   );
@@ -962,7 +965,8 @@ function ConcertEvidenceGallery({
   );
 }
 
-function ConcertTrendChart({ trend, currency }: { trend: { date: string; billedSpend: number; conversions: number }[]; currency: string }) {
+function ConcertTrendChart({ trend, currency, showRealSpend }: { trend: { date: string; spend: number; billedSpend: number; conversions: number }[]; currency: string; showRealSpend: boolean }) {
+  const spendKey = showRealSpend ? "spend" : "billedSpend";
   return (
     <article className="chart-card performance-card">
       <div className="card-heading">
@@ -1006,8 +1010,8 @@ function ConcertTrendChart({ trend, currency }: { trend: { date: string; billedS
               width={72}
               label={{ value: "Conversiones", angle: 90, position: "insideRight", fill: "var(--color-muted)", fontSize: 11 }}
             />
-            <Tooltip content={<ConcertTrendTooltip currency={currency} />} />
-            <Area yAxisId="spend" type="monotone" dataKey="billedSpend" name="Gasto" stroke="var(--color-accent)" strokeWidth={2} fill="url(#concertSpendGradient)" />
+            <Tooltip content={<ConcertTrendTooltip currency={currency} spendKey={spendKey} />} />
+            <Area yAxisId="spend" type="monotone" dataKey={spendKey} name="Gasto" stroke="var(--color-accent)" strokeWidth={2} fill="url(#concertSpendGradient)" />
             <Area yAxisId="conversions" type="monotone" dataKey="conversions" name="Conversiones" stroke="var(--color-signal-strong)" strokeWidth={2} fill="url(#concertConversionsGradient)" />
           </AreaChart>
         </ResponsiveContainer>
@@ -1016,13 +1020,13 @@ function ConcertTrendChart({ trend, currency }: { trend: { date: string; billedS
   );
 }
 
-function ConcertTrendTooltip({ active, payload, label, currency }: { active?: boolean; payload?: { payload: { billedSpend: number; conversions: number } }[]; label?: string; currency: string }) {
+function ConcertTrendTooltip({ active, payload, label, currency, spendKey }: { active?: boolean; payload?: { payload: { spend: number; billedSpend: number; conversions: number } }[]; label?: string; currency: string; spendKey: "spend" | "billedSpend" }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className="chart-tooltip">
       <span>{label}</span>
-      <div><strong>Gasto</strong><b>{formatCurrency(point.billedSpend, currency)}</b></div>
+      <div><strong>Gasto</strong><b>{formatCurrency(point[spendKey], currency)}</b></div>
       <div><strong>Conversiones</strong><b>{formatNumber(point.conversions)}</b></div>
     </div>
   );
@@ -1096,13 +1100,13 @@ function ManualSourcesTooltip({ active, payload, label, series }: {
   );
 }
 
-function ConcertSegmentTooltip({ active, payload, currency }: { active?: boolean; payload?: { payload: ConcertSegmentBreakdown }[]; currency: string }) {
+function ConcertSegmentTooltip({ active, payload, currency, showRealSpend }: { active?: boolean; payload?: { payload: ConcertSegmentBreakdown }[]; currency: string; showRealSpend: boolean }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
     <div className="chart-tooltip">
       <span>{row.label}</span>
-      <div><strong>Gasto</strong><b>{formatCurrency(row.billedSpend, currency)}</b></div>
+      <div><strong>Gasto</strong><b>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, currency)}</b></div>
       <div><strong>Impresiones</strong><b>{formatNumber(row.impressions)}</b></div>
       <div><strong>Clics</strong><b>{formatNumber(row.clicks)}</b></div>
       <div><strong>Conversiones</strong><b>{formatNumber(row.conversions)}</b></div>
@@ -1112,18 +1116,21 @@ function ConcertSegmentTooltip({ active, payload, currency }: { active?: boolean
 
 const SEGMENT_CHART_MAX_ROWS = 8;
 
-function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar", forceExpanded }: { title: string; rows: ConcertSegmentBreakdown[]; currency: string; sources: string[]; chartType?: "bar" | "donut"; forceExpanded?: boolean }) {
+function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar", forceExpanded, showRealSpend }: { title: string; rows: ConcertSegmentBreakdown[]; currency: string; sources: string[]; chartType?: "bar" | "donut"; forceExpanded?: boolean; showRealSpend: boolean }) {
   const [showTableState, setShowTable] = useState(false);
   const showTable = forceExpanded || showTableState;
   const [metric, setMetric] = useState<SegmentMetricKey>("impressions");
+  // The "Gasto" option is always stored/selected as "billedSpend" — this just
+  // picks which underlying field it reads from, same as ConcertTrendChart.
+  const effectiveMetric: SegmentMetricKey = metric === "billedSpend" && showRealSpend ? "spend" : metric;
   const metricOption = SEGMENT_METRIC_OPTIONS.find((option) => option.value === metric) ?? SEGMENT_METRIC_OPTIONS[0];
   const hasSource = rows.some((row) => row.source);
   const chartRows = [...rows]
-    .sort((a, b) => b[metric] - a[metric])
+    .sort((a, b) => b[effectiveMetric] - a[effectiveMetric])
     .slice(0, SEGMENT_CHART_MAX_ROWS)
     .map((row) => ({ ...row, label: hasSource ? `${row.label} (${sourceLabel(row.source ?? "")})` : row.label }));
   const chartHeight = Math.max(chartRows.length * 36, 72);
-  const donutTotal = chartRows.reduce((sum, row) => sum + row[metric], 0);
+  const donutTotal = chartRows.reduce((sum, row) => sum + row[effectiveMetric], 0);
   return (
     <article className="chart-card concert-breakdown-card">
       <div className="card-heading">
@@ -1152,10 +1159,10 @@ function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar"
           <div className="donut-wrap">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={chartRows} dataKey={metric} nameKey="label" innerRadius="70%" outerRadius="94%" paddingAngle={2} stroke="none">
+                <Pie data={chartRows} dataKey={effectiveMetric} nameKey="label" innerRadius="70%" outerRadius="94%" paddingAngle={2} stroke="none">
                   {chartRows.map((row, index) => <Cell key={row.label} fill={PLATFORM_COLORS[index % PLATFORM_COLORS.length]} />)}
                 </Pie>
-                <Tooltip content={<ConcertSegmentTooltip currency={currency} />} />
+                <Tooltip content={<ConcertSegmentTooltip currency={currency} showRealSpend={showRealSpend} />} />
               </PieChart>
             </ResponsiveContainer>
             <div className="donut-center">
@@ -1168,7 +1175,7 @@ function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar"
               <div key={row.label}>
                 <i style={{ background: PLATFORM_COLORS[index % PLATFORM_COLORS.length] }} />
                 <span>{row.label}</span>
-                <strong>{donutTotal ? formatPercent(row[metric] / donutTotal, 0) : "—"}</strong>
+                <strong>{donutTotal ? formatPercent(row[effectiveMetric] / donutTotal, 0) : "—"}</strong>
               </div>
             ))}
           </div>
@@ -1186,10 +1193,10 @@ function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar"
                 axisLine={false}
                 tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               />
-              <Tooltip content={<ConcertSegmentTooltip currency={currency} />} cursor={{ fill: "var(--color-surface-muted)" }} />
-              <Bar dataKey={metric} fill="var(--color-accent)" radius={[0, 4, 4, 0]} maxBarSize={18}>
+              <Tooltip content={<ConcertSegmentTooltip currency={currency} showRealSpend={showRealSpend} />} cursor={{ fill: "var(--color-surface-muted)" }} />
+              <Bar dataKey={effectiveMetric} fill="var(--color-accent)" radius={[0, 4, 4, 0]} maxBarSize={18}>
                 <LabelList
-                  dataKey={metric}
+                  dataKey={effectiveMetric}
                   position="right"
                   formatter={(value: number) => formatMetricValue(metricOption.format, value, currency)}
                   style={{ fill: "var(--color-ink)", fontSize: 12 }}
@@ -1216,7 +1223,7 @@ function ConcertSegmentTable({ title, rows, currency, sources, chartType = "bar"
               <span>{formatNumber(row.impressions)}</span>
               <span>{formatNumber(row.clicks)}</span>
               <span>{formatNumber(row.conversions)}</span>
-              <span>{formatCurrency(row.billedSpend, currency)}</span>
+              <span>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, currency)}</span>
             </div>
           ))}
         </div>
@@ -1283,7 +1290,7 @@ const FUNNEL_SEGMENT_GAP = 5;
 const FUNNEL_LAYOUT_WIDE = { viewBoxWidth: 760, col1X: 8, col2X: 376, col3X: 744, labelMaxChars: 28 };
 const FUNNEL_LAYOUT_NARROW = { viewBoxWidth: 320, col1X: 8, col2X: 170, col3X: 300, labelMaxChars: 13 };
 
-function ConcertPlatformFunnel({ rows, currency, wide = true, forceExpanded }: { rows: ConcertSegmentBreakdown[]; currency: string; wide?: boolean; forceExpanded?: boolean }) {
+function ConcertPlatformFunnel({ rows, currency, wide = true, forceExpanded, showRealSpend }: { rows: ConcertSegmentBreakdown[]; currency: string; wide?: boolean; forceExpanded?: boolean; showRealSpend: boolean }) {
   const [showTableState, setShowTable] = useState(false);
   const showTable = forceExpanded || showTableState;
   const funnelRows = useMemo(() => buildPlatformFunnelRows(rows), [rows]);
@@ -1426,7 +1433,7 @@ function ConcertPlatformFunnel({ rows, currency, wide = true, forceExpanded }: {
               <span>{formatNumber(row.impressions)}</span>
               <span>{formatNumber(row.clicks)}</span>
               <span>{formatNumber(row.conversions)}</span>
-              <span>{formatCurrency(row.billedSpend, currency)}</span>
+              <span>{formatCurrency(showRealSpend ? row.spend : row.billedSpend, currency)}</span>
             </div>
           ))}
         </div>
@@ -1435,9 +1442,9 @@ function ConcertPlatformFunnel({ rows, currency, wide = true, forceExpanded }: {
   );
 }
 
-function ConcertPlatformMix({ byPlatform, currency }: { byPlatform: ConcertPlatformBreakdown[]; currency: string }) {
-  const total = byPlatform.reduce((sum, row) => sum + row.billedSpend, 0);
-  const data = byPlatform.map((row) => ({ source: sourceLabel(row.source), value: row.billedSpend }));
+function ConcertPlatformMix({ byPlatform, currency, showRealSpend }: { byPlatform: ConcertPlatformBreakdown[]; currency: string; showRealSpend: boolean }) {
+  const total = byPlatform.reduce((sum, row) => sum + (showRealSpend ? row.spend : row.billedSpend), 0);
+  const data = byPlatform.map((row) => ({ source: sourceLabel(row.source), value: showRealSpend ? row.spend : row.billedSpend }));
   return (
     <article className="chart-card mix-card">
       <div className="card-heading">
