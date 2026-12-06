@@ -777,6 +777,7 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
           linkClicks: metrics.linkClicks,
           conversions: metrics.conversions,
           costPerConversion: metrics.conversions ? billedSpendFor(metrics.spend, metrics.billedSpend, percent) / metrics.conversions : 0,
+          costPerConversionReal: metrics.conversions ? metrics.spend / metrics.conversions : 0,
         }),
       });
       result.set(key, list);
@@ -952,7 +953,7 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
     const currencies = new Set<string>();
     const bySource = new Map<string, ConcertTotals>();
     const byCampaign = new Map<string, ConcertTotals & { source: string; campaignId: string; campaignName: string }>();
-    const byDate = new Map<string, { billedSpend: number; conversions: number }>();
+    const byDate = new Map<string, { spend: number; billedSpend: number; conversions: number }>();
     const byDateSource = new Map<string, ConcertTotals & { date: string; source: string }>();
     const combined: ConcertTotals = { spend: 0, billedSpend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0 };
 
@@ -992,7 +993,8 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
       byCampaign.set(campaignKey, campaignTotals);
 
       const dateKey = text(row.date);
-      const dateTotals = byDate.get(dateKey) ?? { billedSpend: 0, conversions: 0 };
+      const dateTotals = byDate.get(dateKey) ?? { spend: 0, billedSpend: 0, conversions: 0 };
+      dateTotals.spend += rowTotals.spend;
       dateTotals.billedSpend += rowTotals.billedSpend;
       dateTotals.conversions += rowTotals.conversions;
       byDate.set(dateKey, dateTotals);
@@ -1046,7 +1048,7 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
       .sort((a, b) => b.billedSpend - a.billedSpend);
     const trend = [...byDate.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([date, totals]) => ({ date, billedSpend: totals.billedSpend, conversions: totals.conversions }));
+      .map(([date, totals]) => ({ date, spend: totals.spend, billedSpend: totals.billedSpend, conversions: totals.conversions }));
     const platformTrend = [...byDateSource.values()]
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .map((totals) => ({ ...totals, ...ratiosOf(totals) }));

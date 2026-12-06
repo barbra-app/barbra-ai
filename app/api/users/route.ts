@@ -17,7 +17,9 @@ function toManagedUser(doc: { id: string; data: Record<string, unknown> }) {
     uid: doc.id,
     name: String(doc.data.name ?? ""),
     email: String(doc.data.email ?? ""),
-    role: (doc.data.role === "admin" || doc.data.role === "owner" ? "admin" : "user") as "admin" | "user",
+    role: (doc.data.role === "admin" || doc.data.role === "owner"
+      ? "admin"
+      : doc.data.role === "accounting" ? "accounting" : "user") as "admin" | "user" | "accounting",
     organizationId: doc.data.organizationId ? String(doc.data.organizationId) : null,
   };
 }
@@ -49,7 +51,7 @@ export async function GET(request: Request) {
 const CreateUserSchema = z.object({
   name: z.string().min(1).max(200),
   email: z.string().email(),
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "user", "accounting"]),
   organizationId: z.string().min(1).max(120).optional(),
 });
 
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Datos de usuario inválidos", details: parsed.error.flatten() }, { status: 400 });
     }
-    if (parsed.data.role === "user" && !parsed.data.organizationId) {
+    if (parsed.data.role !== "admin" && !parsed.data.organizationId) {
       return NextResponse.json({ error: "Selecciona una organización para un usuario cliente" }, { status: 400 });
     }
 
@@ -101,7 +103,7 @@ export async function POST(request: Request) {
 const UpdateUserSchema = z.object({
   uid: z.string().min(1),
   name: z.string().min(1).max(200).optional(),
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "user", "accounting"]),
   organizationId: z.string().min(1).max(120).optional(),
 });
 
@@ -114,7 +116,7 @@ export async function PATCH(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Datos de usuario inválidos", details: parsed.error.flatten() }, { status: 400 });
     }
-    if (parsed.data.role === "user" && !parsed.data.organizationId) {
+    if (parsed.data.role !== "admin" && !parsed.data.organizationId) {
       return NextResponse.json({ error: "Selecciona una organización para un usuario cliente" }, { status: 400 });
     }
 
