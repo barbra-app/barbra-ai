@@ -383,10 +383,10 @@ export function ConcertsView({
             {isAdmin && (
               <button
                 type="button"
-                className="edit-event-button"
+                className="edit-event-button event-edit-trigger"
                 onClick={() => editEventDialogRef.current?.showModal()}
               >
-                <Pencil className="size-4" />Editar
+                <Pencil className="size-4" /><span>Editar</span>
               </button>
             )}
           </div>
@@ -428,7 +428,7 @@ export function ConcertsView({
                 </div>
               )}
             </div>
-            <div className="concert-breakdown-table">
+            <div className="concert-breakdown-table concert-platform-breakdown">
               <div className="concert-breakdown-row concert-breakdown-header">
                 <span>Plataforma</span>
                 <span>Impresiones</span>
