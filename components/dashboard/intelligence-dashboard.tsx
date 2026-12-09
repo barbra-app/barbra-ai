@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   CalendarDays,
@@ -107,21 +109,60 @@ type DashboardIssue = {
   message: string;
 };
 
+type DashboardParamPatch = Partial<{
+  view: "dashboard" | "concerts" | "settings";
+  organizationId: string;
+  projectId: string;
+  artistId: string;
+  concertId: string;
+}>;
+
+function buildParams(current: URLSearchParams, patch: DashboardParamPatch) {
+  const params = new URLSearchParams(current);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    if (value === "" || (key === "view" && value === "dashboard") || (key === "concertId" && value === "all")) {
+      params.delete(key);
+    } else {
+      params.set(key, value);
+    }
+  }
+  return params;
+}
+
 export function IntelligenceDashboard() {
-  const [view, setView] = useState<"dashboard" | "concerts" | "settings">("dashboard");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const buildHref = (patch: DashboardParamPatch) => `${pathname}?${buildParams(searchParams, patch).toString()}`;
+  const updateParams = (patch: DashboardParamPatch, options: { replace?: boolean } = {}) => {
+    const href = buildHref(patch);
+    if (options.replace) router.replace(href, { scroll: false });
+    else router.push(href, { scroll: false });
+  };
+
   const [workspace, setWorkspace] = useState<{ user: AppUser; organizations: Organization[]; projects: Project[]; campaigns: Campaign[]; artists: Artist[]; concerts: Concert[] } | null>(null);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [organizationId, setOrganizationId] = useState("");
+
+  const view = (searchParams.get("view") as "dashboard" | "concerts" | "settings" | null) || "dashboard";
+  const urlOrganizationId = searchParams.get("organizationId") ?? "";
+  const urlProjectId = searchParams.get("projectId") ?? "";
+  const urlArtistId = searchParams.get("artistId") ?? "";
+  const urlConcertId = searchParams.get("concertId") ?? "all";
+
+  const organizationId = workspace?.organizations.some((item) => item.id === urlOrganizationId)
+    ? urlOrganizationId
+    : (workspace?.organizations[0]?.id ?? "");
   const availableProjects = useMemo(
     () => workspace?.projects.filter((project) => project.organizationId === organizationId) ?? [],
     [organizationId, workspace],
   );
-  const [projectId, setProjectId] = useState("");
+  const projectId = availableProjects.some((item) => item.id === urlProjectId) ? urlProjectId : (availableProjects[0]?.id ?? "");
   const availableArtists = useMemo(() => workspace?.artists.filter((artist) => artist.projectId === projectId) ?? [], [projectId, workspace]);
-  const [artistId, setArtistId] = useState<string>("");
+  const artistId = availableArtists.some((item) => item.id === urlArtistId) ? urlArtistId : (availableArtists[0]?.id ?? "");
   const artistConcerts = useMemo(() => workspace?.concerts.filter((concert) => concert.artistId === artistId) ?? [], [artistId, workspace]);
-  const [concertId, setConcertId] = useState<string>("all");
+  const concertId = urlConcertId !== "all" && artistConcerts.some((item) => item.id === urlConcertId) ? urlConcertId : "all";
   const [range, setRange] = useState<DateRange>("30d");
   const today = useMemo(todayInBogota, []);
   // Dot next to each event in the selector: gray once the event date has
@@ -174,13 +215,7 @@ export function IntelligenceDashboard() {
         return response.json();
       })
       .then(({ data }) => {
-        const nextOrganizationId = data.organizations[0]?.id ?? "";
-        const nextProjectId = data.projects.find(
-          (project: Project) => project.organizationId === nextOrganizationId,
-        )?.id ?? "";
         setWorkspace(data);
-        setOrganizationId(nextOrganizationId);
-        setProjectId(nextProjectId);
         setWorkspaceError(null);
         setIssue(null);
         setWorkspaceReady(true);
@@ -196,14 +231,10 @@ export function IntelligenceDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!availableProjects.some((project) => project.id === projectId)) setProjectId(availableProjects[0]?.id ?? "");
-  }, [availableProjects, projectId]);
-
-  useEffect(() => {
-    if (!availableArtists.some((artist) => artist.id === artistId)) setArtistId(availableArtists[0]?.id ?? "");
-  }, [availableArtists, artistId]);
-
-  useEffect(() => setConcertId("all"), [artistId]);
+    if (!workspaceReady || !organizationId || !projectId) return;
+    const next = buildParams(searchParams, { view, organizationId, projectId, artistId, concertId });
+    if (next.toString() !== searchParams.toString()) router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }, [workspaceReady, view, organizationId, projectId, artistId, concertId]);
 
   useEffect(() => {
     if (!workspaceReady || !organizationId || !projectId) return;
@@ -297,8 +328,8 @@ export function IntelligenceDashboard() {
         </div>
 
         <nav className="product-nav" aria-label="Navegación principal">
-          <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}><LayoutDashboard className="size-4" /><span>Dashboard</span></button>
-          <button className={view === "concerts" ? "active" : ""} onClick={() => setView("concerts")}><Megaphone className="size-4" /><span>Campañas</span></button>
+          <Link href={buildHref({ view: "dashboard" })} className={view === "dashboard" ? "active" : ""}><LayoutDashboard className="size-4" /><span>Dashboard</span></Link>
+          <Link href={buildHref({ view: "concerts" })} className={view === "concerts" ? "active" : ""}><Megaphone className="size-4" /><span>Campañas</span></Link>
           <button
             className={cn("product-nav-advisor", advisorOpen && "active")}
             onClick={() => setAdvisorOpen((open) => !open)}
@@ -318,7 +349,7 @@ export function IntelligenceDashboard() {
             organizationCount={workspace.organizations.length}
             projectCount={workspace.projects.length}
             campaignCount={workspace.campaigns.length}
-            onOpenSettings={() => setView("settings")}
+            onOpenSettings={() => updateParams({ view: "settings" })}
           />
         </div>
       </header>
@@ -333,16 +364,16 @@ export function IntelligenceDashboard() {
               </span>
             )
           ) : (
-            <LabeledSelect label="Organización" value={organizationId} onChange={setOrganizationId} options={workspace.organizations.map((item) => ({ value: item.id, label: item.name }))} />
+            <LabeledSelect label="Organización" value={organizationId} onChange={(value) => updateParams({ organizationId: value, projectId: "", artistId: "", concertId: "all" })} options={workspace.organizations.map((item) => ({ value: item.id, label: item.name }))} />
           )}
-          <LabeledSelect label="Proyecto" value={projectId} onChange={setProjectId} options={availableProjects.map((item) => ({ value: item.id, label: item.name }))} />
+          <LabeledSelect label="Proyecto" value={projectId} onChange={(value) => updateParams({ projectId: value, artistId: "", concertId: "all" })} options={availableProjects.map((item) => ({ value: item.id, label: item.name }))} />
           {view === "concerts" && (
             <>
-              <LabeledSelect label="Artista" value={artistId} onChange={setArtistId} options={availableArtists.map((item) => ({ value: item.id, label: item.displayName }))} />
+              <LabeledSelect label="Artista" value={artistId} onChange={(value) => updateParams({ artistId: value, concertId: "all" })} options={availableArtists.map((item) => ({ value: item.id, label: item.displayName }))} />
               <LabeledSelect
                 label="Fecha"
                 value={concertId}
-                onChange={setConcertId}
+                onChange={(value) => updateParams({ concertId: value })}
                 options={[
                   { value: "all", label: `Resumen (${artistConcerts.length} fecha${artistConcerts.length === 1 ? "" : "s"})` },
                   ...artistConcerts.map((item) => ({ value: item.id, label: item.displayName, dot: concertStatusDots.get(item.id) })),
@@ -433,7 +464,7 @@ export function IntelligenceDashboard() {
               setWorkspace((current) => current
                 ? { ...current, concerts: current.concerts.filter((item) => item.id !== deletedConcertId) }
                 : current);
-              setConcertId((current) => current === deletedConcertId ? "all" : current);
+              if (concertId === deletedConcertId) updateParams({ concertId: "all" }, { replace: true });
             }}
             onSummaryUpdated={(summary) => setConcertUpdatedAt(summary.updatedAt)}
           />
@@ -476,7 +507,7 @@ export function IntelligenceDashboard() {
                   ))}
                 </section>
                 <section className="analytics-grid is-half">
-                  <TopEventsCard events={snapshot.topEvents} currency={snapshot.currency} />
+                  <TopEventsCard events={snapshot.topEvents} currency={snapshot.currency} buildHref={buildHref} />
                   <PerformanceChart snapshot={snapshot} />
                 </section>
                 <section className="analytics-grid is-reversed">
@@ -508,7 +539,7 @@ export function IntelligenceDashboard() {
           selectedArtistId={artistId}
           onArtistCreated={(artist) => {
             setWorkspace((current) => current ? { ...current, artists: [...current.artists, artist] } : current);
-            setArtistId(artist.id);
+            updateParams({ artistId: artist.id, concertId: "all" });
           }}
           onConcertCreated={(concert) => {
             setWorkspace((current) => current ? { ...current, concerts: [...current.concerts, concert] } : current);
@@ -611,7 +642,7 @@ const EVENT_METRIC_OPTIONS: { value: keyof Pick<EventPerformance, "conversions" 
 
 const TOP_N = 5;
 
-function TopEventsCard({ events, currency }: { events: EventPerformance[]; currency: string }) {
+function TopEventsCard({ events, currency, buildHref }: { events: EventPerformance[]; currency: string; buildHref: (patch: DashboardParamPatch) => string }) {
   const [metric, setMetric] = useState<typeof EVENT_METRIC_OPTIONS[number]["value"]>("conversions");
   if (!events.length) return null;
   const ranked = [...events].sort((a, b) => b[metric] - a[metric]).slice(0, TOP_N);
@@ -624,7 +655,7 @@ function TopEventsCard({ events, currency }: { events: EventPerformance[]; curre
       </div>
       <div className="top-events-list">
         {ranked.map((event, index) => (
-          <div className="top-event-row" key={event.id}>
+          <Link className="top-event-row" key={event.id} href={buildHref({ view: "concerts", artistId: event.artistId, concertId: event.id })}>
             <b>{index + 1}</b>
             {event.photoUrl || event.artistPhotoUrl
               ? <img className="top-event-photo" src={event.photoUrl ?? event.artistPhotoUrl} alt="" />
@@ -634,7 +665,7 @@ function TopEventsCard({ events, currency }: { events: EventPerformance[]; curre
               <small>{event.artistName}</small>
             </span>
             <strong>{metric === "spend" ? formatCurrency(event.spend, currency) : formatNumber(event[metric])}</strong>
-          </div>
+          </Link>
         ))}
       </div>
     </article>

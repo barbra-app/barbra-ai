@@ -298,7 +298,7 @@ export function ConcertsView({
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [organizationId, projectId, artistId, concertId, range, startDate, endDate, summaryRevision]);
+  }, [organizationId, projectId, artistId, concertId, range, startDate, endDate, summaryRevision, concerts.length]);
 
   const activeArtist = artists.find((artist) => artist.id === artistId);
   const activeConcert = concertId !== "all" ? concerts.find((concert) => concert.id === concertId) : undefined;
