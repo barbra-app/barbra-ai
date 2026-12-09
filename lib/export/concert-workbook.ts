@@ -91,7 +91,7 @@ export async function downloadConcertWorkbook(
     }
   }
   for (const source of manualSources) {
-    platformSheet.addRow([`Manual · ${source.platform}`, "", source.impressions ?? "", source.clicks ?? "", source.conversions ?? "", source.ctr ?? "", source.billedSpend ?? ""]);
+    platformSheet.addRow([`Manual · ${source.platform}`, "", source.impressions ?? "", source.clicks ?? "", source.conversions ?? "", source.ctr ?? "", (showRealSpend ? source.spend : source.billedSpend) ?? ""]);
   }
   formatColumn(platformSheet, platformHeaderRow, 3, INT_FORMAT);
   formatColumn(platformSheet, platformHeaderRow, 4, INT_FORMAT);
@@ -113,7 +113,7 @@ export async function downloadConcertWorkbook(
         source.clicks ?? "",
         source.conversions ?? "",
         source.ctr ?? "",
-        source.billedSpend ?? "",
+        (showRealSpend ? source.spend : source.billedSpend) ?? "",
         source.startDate ?? "",
         source.endDate ?? "",
         source.notes,

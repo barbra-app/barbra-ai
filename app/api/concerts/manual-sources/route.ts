@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertAdmin, assertProjectAccess, getRequestUser, requestBearerToken } from "@/lib/auth/server-session";
+import { concertReturnPercent } from "@/lib/data/analytics-scope";
 import { manualSources } from "@/lib/data/manual-sources";
 import { runtimeEnv } from "@/lib/runtime-env";
-import type { ConcertManualSource } from "@/lib/domain/analytics";
+import { DEFAULT_RETURN_PERCENT, type ConcertManualSource } from "@/lib/domain/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ const SourceSchema = z.object({
   clicks: metric,
   conversions: metric,
   ctr: z.number().finite().min(0).max(1).nullable(),
-  billedSpend: metric,
+  spend: metric,
   notes: z.string().trim().max(1000),
   startDate: z.string().date().optional(),
   endDate: z.string().date().optional(),
@@ -41,7 +42,7 @@ const DeleteSchema = ScopeSchema.extend({ id: z.string().min(1).max(120) });
 async function mutate(
   request: Request,
   scope: z.infer<typeof ScopeSchema>,
-  change: (existing: ConcertManualSource[]) => ConcertManualSource[] | null,
+  change: (existing: ConcertManualSource[], returnPercent: number | undefined) => ConcertManualSource[] | null,
 ) {
   try {
     const user = await getRequestUser(request);
@@ -57,7 +58,8 @@ async function mutate(
       return NextResponse.json({ error: "El evento no existe en este proyecto" }, { status: 404 });
     }
 
-    const next = change(manualSources(concert.data.manualSources));
+    const returnPercent = concertReturnPercent(concert.data);
+    const next = change(manualSources(concert.data.manualSources, returnPercent), returnPercent);
     if (!next) return NextResponse.json({ error: "La fuente no existe en este evento" }, { status: 404 });
 
     await updateFirestoreDocument("concerts", scope.concertId, { manualSources: next }, firebaseIdToken);
@@ -80,9 +82,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid manual source payload", details: parsed.error.flatten() }, { status: 400 });
   }
   const { source, ...scope } = parsed.data;
-  return mutate(request, scope, (existing) => [
+  return mutate(request, scope, (existing, returnPercent) => [
     ...existing,
-    { id: crypto.randomUUID(), ...source, updatedAt: new Date().toISOString() },
+    {
+      id: crypto.randomUUID(),
+      ...source,
+      billedSpend: source.spend === null ? null : source.spend * (1 + (returnPercent ?? DEFAULT_RETURN_PERCENT) / 100),
+      updatedAt: new Date().toISOString(),
+    },
   ]);
 }
 
@@ -92,8 +99,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid manual source payload", details: parsed.error.flatten() }, { status: 400 });
   }
   const { id, source, ...scope } = parsed.data;
-  return mutate(request, scope, (existing) => existing.some((item) => item.id === id)
-    ? existing.map((item) => item.id === id ? { id, ...source, updatedAt: new Date().toISOString() } : item)
+  return mutate(request, scope, (existing, returnPercent) => existing.some((item) => item.id === id)
+    ? existing.map((item) => item.id === id
+      ? {
+        id,
+        ...source,
+        billedSpend: source.spend === null ? null : source.spend * (1 + (returnPercent ?? DEFAULT_RETURN_PERCENT) / 100),
+        updatedAt: new Date().toISOString(),
+      }
+      : item)
     : null);
 }
 

@@ -140,7 +140,7 @@ export async function resolveConcertScope(query: ConcertQuery, firebaseIdToken?:
       clientId,
       namePatterns,
       excludedCampaignIds: concertExcludedCampaignIds(concert.data),
-      manualSources: manualSources(concert.data.manualSources),
+      manualSources: manualSources(concert.data.manualSources, concertReturnPercent(concert.data)),
       returnPercentGroups: [{ namePatterns, returnPercent: concertReturnPercent(concert.data) }],
     };
   }
@@ -157,7 +157,7 @@ export async function resolveConcertScope(query: ConcertQuery, firebaseIdToken?:
     clientId,
     namePatterns,
     excludedCampaignIds,
-    manualSources: matchingConcerts.flatMap((document) => manualSources(document.data.manualSources)),
+    manualSources: matchingConcerts.flatMap((document) => manualSources(document.data.manualSources, concertReturnPercent(document.data))),
     returnPercentGroups: matchingConcerts
       .map((document) => ({ namePatterns: concertNamePatterns(document.data), returnPercent: concertReturnPercent(document.data) }))
       .filter((group) => group.namePatterns.length > 0),

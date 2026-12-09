@@ -509,7 +509,7 @@ export function ConcertsView({
                   <span className="concert-breakdown-cell concert-manual-last">
                     <span className="concert-breakdown-cell-label">Gasto</span>
                     <span className="concert-manual-last-value">
-                      {source.billedSpend === null ? "—" : formatCurrency(source.billedSpend, summary.currency)}
+                      {(showRealSpend ? source.spend : source.billedSpend) === null ? "—" : formatCurrency((showRealSpend ? source.spend : source.billedSpend) as number, summary.currency)}
                       {isAdmin && activeConcert && (
                         <button
                           type="button"
