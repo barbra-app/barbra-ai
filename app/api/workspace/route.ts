@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getRequestUser, requestBearerToken } from "@/lib/auth/server-session";
 import { runtimeEnv } from "@/lib/runtime-env";
 import { humanizeCampaignName } from "@/lib/campaign-name";
-import { concertExcludedCampaignIds, concertNamePatterns } from "@/lib/data/analytics-scope";
+import { concertExcludedCampaignIds, concertNamePatterns, concertReturnPercent } from "@/lib/data/analytics-scope";
 import { manualSources } from "@/lib/data/manual-sources";
 import type { ConcertEvidencePhoto } from "@/lib/domain/analytics";
 
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
           eventDate: typeof data.eventDate === "string" ? data.eventDate : undefined,
           excludedCampaignIds: concertExcludedCampaignIds(data),
           evidencePhotos: evidencePhotos(data.evidencePhotos),
-          manualSources: manualSources(data.manualSources),
+          manualSources: manualSources(data.manualSources, concertReturnPercent(data)),
           returnPercent: typeof data.returnPercent === "number" ? data.returnPercent : undefined,
         }];
       }))

@@ -44,8 +44,13 @@ export interface ConcertEvidencePhoto {
   uploadedAt: string;
 }
 
+// Pipeline campaigns without an admin-set Concert.returnPercent fall back to
+// this same default, baked into BigQuery's own billed_spend column — manual
+// sources have no such column, so this is their explicit fallback instead.
+export const DEFAULT_RETURN_PERCENT = 60;
+
 // A platform whose numbers arrive outside the ad APIs and are typed in by an admin. Not tied to the selected date
-// range and not summed into the API-backed KPIs. 
+// range and not summed into the API-backed KPIs.
 export interface ConcertManualSource {
   id: string;
   platform: string;
@@ -56,6 +61,12 @@ export interface ConcertManualSource {
   conversions: number | null;
   // Fraction (0.013 = 1.3%), same as the API-backed rows.
   ctr: number | null;
+  // Real amount the admin types in (no markup) — same meaning as the
+  // API-backed rows' `spend`.
+  spend: number | null;
+  // Derived, not stored: spend * (1 + returnPercent / 100), using the
+  // owning concert's returnPercent (DEFAULT_RETURN_PERCENT when unset) —
+  // computed wherever a manual source is read, same as API-backed rows.
   billedSpend: number | null;
   notes: string;
   // ISO dates (YYYY-MM-DD) the admin typed in to record when this source

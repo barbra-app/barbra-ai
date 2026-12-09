@@ -6,17 +6,17 @@ import type { ConcertManualSource } from "@/lib/domain/analytics";
 import { getFirebaseIdToken } from "@/lib/firebase/client";
 import { useConfirmDialog } from "./confirm-dialog";
 
-type FieldKey = "impressions" | "clicks" | "conversions" | "ctr" | "billedSpend";
+type FieldKey = "impressions" | "clicks" | "conversions" | "ctr" | "spend";
 
 const NUMBER_FIELDS: { key: FieldKey; label: string; placeholder: string }[] = [
   { key: "impressions", label: "Impresiones", placeholder: "Ej. 120.000" },
   { key: "clicks", label: "Clics", placeholder: "Ej. 3.500" },
   { key: "conversions", label: "Conversiones", placeholder: "Ej. 12" },
   { key: "ctr", label: "CTR (%)", placeholder: "Se calcula si lo dejas vacío" },
-  { key: "billedSpend", label: "Gasto", placeholder: "Ej. 1.500.000" },
+  { key: "spend", label: "Gasto real (se le aplica el % del evento)", placeholder: "Ej. 1.500.000" },
 ];
 
-const EMPTY_VALUES: Record<FieldKey, string> = { impressions: "", clicks: "", conversions: "", ctr: "", billedSpend: "" };
+const EMPTY_VALUES: Record<FieldKey, string> = { impressions: "", clicks: "", conversions: "", ctr: "", spend: "" };
 
 // Reports arrive written in Colombian format ("1.500.000", "$ 2.350.917"),
 // so dots are thousand separators and a comma is the decimal mark.
@@ -77,7 +77,7 @@ export function ManualSourceDialog({
         clicks: formatInput(source.clicks),
         conversions: formatInput(source.conversions),
         ctr: formatInput(source.ctr, true),
-        billedSpend: formatInput(source.billedSpend),
+        spend: formatInput(source.spend),
       }
       : EMPTY_VALUES);
     setNotes(source?.notes ?? "");
@@ -104,9 +104,9 @@ export function ManualSourceDialog({
     const impressions = parseAmount(values.impressions);
     const clicks = parseAmount(values.clicks);
     const conversions = parseAmount(values.conversions);
-    const billedSpend = parseAmount(values.billedSpend);
+    const spend = parseAmount(values.spend);
     let ctr = parsePercent(values.ctr);
-    if ([impressions, clicks, conversions, billedSpend, ctr].some((value) => Number.isNaN(value))) {
+    if ([impressions, clicks, conversions, spend, ctr].some((value) => Number.isNaN(value))) {
       setError("Revisa los valores: deben ser números positivos (el CTR entre 0 y 100)");
       return;
     }
@@ -119,7 +119,7 @@ export function ManualSourceDialog({
     setError(null);
     try {
       const payload = {
-        platform, active, impressions, clicks, conversions, ctr, billedSpend, notes,
+        platform, active, impressions, clicks, conversions, ctr, spend, notes,
         ...(startDate ? { startDate } : {}),
         ...(endDate ? { endDate } : {}),
       };

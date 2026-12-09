@@ -192,24 +192,29 @@ const CONCERT_BREAKDOWNS = {
   publisher_platform: { key: "publisherPlatformBreakdown", label: "plataforma de publicación", sources: ["meta_ads", "google_ads"] },
 } as const satisfies Record<string, { key: keyof ConcertSummary; label: string; sources: string[] }>;
 
-// Concert answers are framed on billed spend ("gasto") only; keeping the raw
-// platform spend out of the model's context stops it from mixing the two.
-function withoutRealSpend<T extends { spend: number }>({ spend: _spend, ...row }: T) {
-  return row;
+// Concert answers are framed on a single spend figure ("gasto") — billed
+// spend by default, or real spend for the accounting role — keeping the
+// other one out of the model's context so it can't mix the two. The output
+// key stays "billedSpend" either way so the rest of the pipeline (sorting,
+// shares, trend keys) doesn't need to branch on role.
+function pickSpend<T extends { spend: number; billedSpend: number }>({ spend, billedSpend, ...row }: T, showRealSpend: boolean) {
+  return { ...row, billedSpend: showRealSpend ? spend : billedSpend };
 }
 
 type SegmentTotals =Omit<ConcertSegmentBreakdown, "label" | "source">;
 
-function segmentMetrics(row: SegmentTotals, totals: SegmentTotals) {
+function segmentMetrics(row: SegmentTotals, totals: SegmentTotals, showRealSpend: boolean) {
+  const spend = showRealSpend ? row.spend : row.billedSpend;
+  const totalSpend = showRealSpend ? totals.spend : totals.billedSpend;
   return {
-    billedSpend: row.billedSpend,
+    billedSpend: spend,
     impressions: row.impressions,
     clicks: row.clicks,
     conversions: row.conversions,
     ctr: row.impressions > 0 ? row.clicks / row.impressions : 0,
-    cpc: row.clicks > 0 ? row.billedSpend / row.clicks : 0,
-    cpa: row.conversions > 0 ? row.billedSpend / row.conversions : 0,
-    spendShare: totals.billedSpend > 0 ? row.billedSpend / totals.billedSpend : 0,
+    cpc: row.clicks > 0 ? spend / row.clicks : 0,
+    cpa: row.conversions > 0 ? spend / row.conversions : 0,
+    spendShare: totalSpend > 0 ? spend / totalSpend : 0,
     conversionShare: totals.conversions > 0 ? row.conversions / totals.conversions : 0,
   };
 }
@@ -232,7 +237,9 @@ export function getConcertAnalyticsTools(context: {
   range: DateRange;
   startDate?: string;
   endDate?: string;
+  showRealSpend?: boolean;
 }, auth?: { firestoreToken?: string }) {
+  const showRealSpend = context.showRealSpend ?? false;
   const periodSchema = {
     range: z.enum(["7d", "30d", "90d", "all", "custom"]).optional().describe(`Period to query. Omit to use the period selected in the UI (currently "${context.range}"), which is what the user sees on screen. Only set it when the user explicitly asks for a different period.`),
     startDate: z.string().date().optional().describe("Inclusive YYYY-MM-DD start date; required when range is custom."),
@@ -276,9 +283,13 @@ export function getConcertAnalyticsTools(context: {
       },
       toModelOutput: ({ output }) => jsonOutput({
         ...output,
-        total: withoutRealSpend(output.total),
-        byPlatform: output.byPlatform.map(withoutRealSpend),
-        trend: compactTrend(output.trend, ["billedSpend", "conversions"]),
+        total: pickSpend(output.total, showRealSpend),
+        byPlatform: output.byPlatform.map((row) => pickSpend(row, showRealSpend)),
+        manualSources: output.manualSources.map(({ spend, billedSpend, ...source }) => ({
+          ...source,
+          billedSpend: (showRealSpend ? spend : billedSpend) ?? null,
+        })),
+        trend: compactTrend(output.trend.map((point) => pickSpend(point, showRealSpend)), ["billedSpend", "conversions"]),
       }),
     }),
     get_concert_campaigns: tool({
@@ -293,7 +304,7 @@ export function getConcertAnalyticsTools(context: {
         );
         return { rows, updatedAt: data.updatedAt, currency: data.currency };
       },
-      toModelOutput: ({ output }) => jsonOutput({ ...output, rows: output.rows.map(withoutRealSpend) }),
+      toModelOutput: ({ output }) => jsonOutput({ ...output, rows: output.rows.map((row) => pickSpend(row, showRealSpend)) }),
     }),
     get_concert_breakdown: tool({
       description: "Break down the selected artist/concert by one audience or placement dimension: device, geo (region), age, gender, or publisher_platform (Facebook, Instagram, Search, YouTube…). Returns billed spend, impressions, clicks, conversions, CTR, CPC, CPA and shares per segment. Segments have no revenue, so ROAS is not available here.",
@@ -308,7 +319,8 @@ export function getConcertAnalyticsTools(context: {
         const config = CONCERT_BREAKDOWNS[dimension];
         const all = data[config.key];
         const totals = sumSegments(all);
-        const sorted = [...all].sort((left, right) => right[sortBy] - left[sortBy]);
+        const sortKey = sortBy === "billedSpend" && showRealSpend ? "spend" : sortBy;
+        const sorted = [...all].sort((left, right) => right[sortKey] - left[sortKey]);
         const top = sorted.slice(0, limit);
         const rest = sorted.slice(limit);
         return {
@@ -316,10 +328,10 @@ export function getConcertAnalyticsTools(context: {
           dimensionLabel: config.label,
           sortBy,
           sources: config.sources,
-          rows: top.map((row) => ({ label: row.label, ...(row.source ? { source: row.source } : {}), ...segmentMetrics(row, totals) })),
+          rows: top.map((row) => ({ label: row.label, ...(row.source ? { source: row.source } : {}), ...segmentMetrics(row, totals, showRealSpend) })),
           // Long tails (mostly geo) are summed so shares still add up to 100%.
-          others: rest.length ? { segmentCount: rest.length, ...segmentMetrics(sumSegments(rest), totals) } : null,
-          totals: segmentMetrics(totals, totals),
+          others: rest.length ? { segmentCount: rest.length, ...segmentMetrics(sumSegments(rest), totals, showRealSpend) } : null,
+          totals: segmentMetrics(totals, totals, showRealSpend),
           updatedAt: data.updatedAt,
           currency: data.currency,
         };

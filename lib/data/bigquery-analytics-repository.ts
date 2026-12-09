@@ -1024,8 +1024,11 @@ export class BigQueryAnalyticsRepository implements AnalyticsRepository {
     const currency = [...currencies][0] ?? process.env.BIGQUERY_DEFAULT_CURRENCY ?? "COP";
 
     // Manually reported sources carry no dates, so they're added to the
-    // total whatever the selected period, by product decision. 
+    // total whatever the selected period, by product decision. billedSpend
+    // here is already derived from the raw spend using the owning concert's
+    // returnPercent (see manualSources() in lib/data/manual-sources.ts).
     for (const source of scope.manualSources) {
+      combined.spend += source.spend ?? 0;
       combined.billedSpend += source.billedSpend ?? 0;
       combined.impressions += source.impressions ?? 0;
       combined.clicks += source.clicks ?? 0;

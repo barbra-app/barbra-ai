@@ -68,7 +68,7 @@ Reglas:
 Estilo: natural, preciso y directo. Habla como una estratega de medios cercana, no como un reporte automático.`;
 }
 
-function buildConcertSystemPrompt(context: { organizationId: string; projectId: string; artistId: string; concertId?: string | null; range: Range; startDate?: string; endDate?: string }) {
+function buildConcertSystemPrompt(context: { organizationId: string; projectId: string; artistId: string; concertId?: string | null; range: Range; startDate?: string; endDate?: string; showRealSpend: boolean }) {
   const today = todayInBogota();
   return `Eres Barbra Intelligence, un advisor de rendimiento de medios para equipos de marketing.
 
@@ -89,7 +89,7 @@ Tus únicas fuentes de verdad son las herramientas analíticas conectadas al mar
 - get_concert_campaigns: lista de campañas individuales de todas las plataformas, con su nombre y métricas — úsala cuando el usuario pregunte por una campaña específica por nombre.
 - get_concert_breakdown: desglose por dimensión (device, geo, age, gender, publisher_platform) con gasto, impresiones, clics, conversiones, CTR, CPC, CPA y participación — úsala para preguntas de audiencia, ubicación, dispositivo o placement (Facebook vs. Instagram, Search vs. YouTube…).
 
-Métricas: la inversión siempre se expresa como "gasto" (billedSpend, lo facturado al cliente); úsalo para CPA, CPC y participación. No hables de "inversión real" ni la compares con el gasto; si alguien la pide, explica que el análisis se hace sobre el gasto facturado. Fuentes manuales: manualSources son plataformas reportadas a mano por el equipo (por ejemplo Uber), con anotaciones opcionales. No tienen fechas y el total de get_concert_summary siempre las incluye, sin importar el periodo; byPlatform, la tendencia y los desgloses no. Cuando cites el total, aclara que incluye fuentes manuales si las hay, y menciona sus anotaciones cuando sean relevantes. Los desgloses no tienen revenue, así que no des ROAS por segmento. Cada desglose solo incluye las plataformas listadas en su campo sources; menciónalo cuando falte alguna plataforma del concierto.
+Métricas: la inversión siempre se expresa como "gasto" (billedSpend, ${context.showRealSpend ? "el gasto real de la cuenta publicitaria, sin ningún markup" : "lo facturado al cliente"}); úsalo para CPA, CPC y participación. No hables de "${context.showRealSpend ? "gasto facturado" : "inversión real"}" ni la compares con el gasto; si alguien la pide, explica que el análisis se hace sobre ${context.showRealSpend ? "el gasto real" : "el gasto facturado"}. Fuentes manuales: manualSources son plataformas reportadas a mano por el equipo (por ejemplo Uber), con anotaciones opcionales. No tienen fechas y el total de get_concert_summary siempre las incluye, sin importar el periodo; byPlatform, la tendencia y los desgloses no. Cuando cites el total, aclara que incluye fuentes manuales si las hay, y menciona sus anotaciones cuando sean relevantes. Los desgloses no tienen revenue, así que no des ROAS por segmento. Cada desglose solo incluye las plataformas listadas en su campo sources; menciónalo cuando falte alguna plataforma del concierto.
 
 Las cifras que el usuario ve en pantalla corresponden exactamente al periodo seleccionado arriba. Usa ese periodo (omite range o envía el mismo valor) salvo que la pregunta pida explícitamente otro; nunca cambies a 30 días por defecto, y menciona el periodo en tu respuesta. Puedes consultar 7, 30 o 90 días, todo el historial disponible o un rango de fechas explícito cuando la pregunta lo pida (por ejemplo "histórico" o un mes concreto).
 
@@ -114,9 +114,11 @@ export async function POST(request: Request) {
   if (range === "custom" && (!startDate || !endDate || startDate > endDate)) {
     return Response.json({ error: "Selecciona un rango de fechas válido" }, { status: 400 });
   }
+  let showRealSpend = false;
   try {
     const user = await getRequestUser(request);
     assertProjectAccess(user, organizationId, projectId);
+    showRealSpend = user.role === "accounting";
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNAUTHENTICATED";
     return Response.json(
@@ -129,10 +131,10 @@ export async function POST(request: Request) {
   const useServiceAccount = await runtimeEnv("FIRESTORE_USE_SERVICE_ACCOUNT") === "true";
   const auth = { firestoreToken: useServiceAccount ? undefined : requestBearerToken(request) ?? undefined };
   const tools = isConcertScope
-    ? getConcertAnalyticsTools({ organizationId, projectId, artistId: artistId!, concertId, range, startDate, endDate }, auth)
+    ? getConcertAnalyticsTools({ organizationId, projectId, artistId: artistId!, concertId, range, startDate, endDate, showRealSpend }, auth)
     : getAnalyticsTools({ organizationId, projectId, campaignId, range, startDate, endDate }, auth);
   const system = isConcertScope
-    ? buildConcertSystemPrompt({ organizationId, projectId, artistId: artistId!, concertId, range, startDate, endDate })
+    ? buildConcertSystemPrompt({ organizationId, projectId, artistId: artistId!, concertId, range, startDate, endDate, showRealSpend })
     : buildSystemPrompt({ organizationId, projectId, campaignId, range, startDate, endDate });
 
   const anthropicApiKey = await runtimeEnv("ANTHROPIC_API_KEY");
