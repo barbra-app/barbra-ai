@@ -51,6 +51,31 @@ export function AddEventDialog({
   const [concertSubmitting, setConcertSubmitting] = useState(false);
   const [concertError, setConcertError] = useState<string | null>(null);
 
+  // The native <dialog> element is reused across opens (it's never
+  // unmounted), so without this, any text typed but not submitted — or left
+  // over right after a successful submit — would still be there next time
+  // it's opened, however it was closed (Cancel, backdrop click, Escape, or
+  // the programmatic close after creating an event).
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    function handleClose() {
+      setArtistName("");
+      setArtistPhoto(undefined);
+      setArtistPhotoKey((key) => key + 1);
+      setArtistError(null);
+      setConcertName("");
+      setEventDate("");
+      setReturnPercent("");
+      setNamePatterns([]);
+      setEventPhoto(undefined);
+      setEventPhotoKey((key) => key + 1);
+      setConcertError(null);
+    }
+    dialog.addEventListener("close", handleClose);
+    return () => dialog.removeEventListener("close", handleClose);
+  }, [dialogRef]);
+
   async function submitArtist(event: FormEvent) {
     event.preventDefault();
     const photoIssue = validatePhoto(artistPhoto);
@@ -75,6 +100,10 @@ export function AddEventDialog({
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "No fue posible crear el artista");
       onArtistCreated(payload.data);
+      // selectedArtistId only catches up once the parent's URL navigation
+      // resolves; select the new artist locally right away so the form
+      // isn't briefly stuck without a valid selection.
+      setConcertArtistId(payload.data.id);
       setArtistName("");
       setArtistPhoto(undefined);
       setArtistPhotoKey((key) => key + 1);
